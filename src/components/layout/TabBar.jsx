@@ -1,0 +1,20 @@
+const TABS = [
+  { id: "home",  label: "📋 Log"   },
+  { id: "stats", label: "📊 Stats" },
+];
+
+export function TabBar({ view, onChange }) {
+  return (
+    <div className="tab-bar">
+      {TABS.map((t) => (
+        <button
+          key={t.id}
+          className={`tab${view === t.id ? " active" : ""}`}
+          onClick={() => onChange(t.id)}
+        >
+          {t.label}
+        </button>
+      ))}
+    </div>
+  );
+}

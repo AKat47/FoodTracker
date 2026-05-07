@@ -1,0 +1,104 @@
+# Family Food Tracker
+
+A mobile-first React app that tracks food your family eats outside, buys outside, or orders in — backed by **MongoDB** with a full Express REST API.
+
+## Architecture
+
+```
+family-food-tracker/
+├── server/                     ← Express + MongoDB backend
+│   ├── index.js                  Entry point — boot Express, connect DB
+│   ├── db.js                     Mongoose connection with retry logic
+│   ├── models/
+│   │   └── Entry.js              Mongoose schema & model
+│   ├── routes/
+│   │   └── entries.js            CRUD + aggregation routes
+│   └── middleware/
+│       └── errorHandler.js       Central error handler
+│
+└── src/                        ← React frontend (Vite)
+    ├── constants/index.js        Categories, members, colours
+    ├── utils/index.js            formatCurrency, formatDate, groupByDate
+    ├── api/
+    │   └── mongoApi.js           REST client (fetch wrapper for /api/*)
+    ├── hooks/
+    │   ├── useEntries.js         All CRUD state + async ops (MongoDB)
+    │   ├── useEntryForm.js       Form state, startEdit, reset
+    │   └── useToast.js           Self-clearing toast
+    ├── styles/global.css
+    ├── components/
+    │   ├── primitives/           Spinner, Toast, EmptyState
+    │   ├── layout/               AppHeader, SyncBadge, TabBar, FAB
+    │   ├── filters/              CategoryFilter, MemberFilter, FilterBar, SummaryStrip
+    │   ├── entries/              EntryBadges, EntryActions, EntryCard, DateGroup, EntryList
+    │   ├── form/                 SegmentedControl, FormField, AddForm
+    │   ├── stats/                GrandTotalCard, StatRow, StatSection
+    │   └── screens/              HomeView, StatsView, InitScreen, ConnectedShell
+    ├── App.jsx
+    └── main.jsx
+```
+
+## REST API
+
+| Method | Endpoint                    | Description                    |
+|--------|-----------------------------|--------------------------------|
+| GET    | /api/entries                | Get all entries (filterable)   |
+| GET    | /api/entries/:id            | Get one entry                  |
+| POST   | /api/entries                | Create new entry               |
+| PUT    | /api/entries/:id            | Update entry                   |
+| DELETE | /api/entries/:id            | Delete entry                   |
+| GET    | /api/entries/stats/summary  | Aggregated totals              |
+
+**Query params for GET /api/entries:** `?category=Eat+Outside&member=Dad`
+
+## Setup
+
+### 1. Install dependencies
+```bash
+npm install
+```
+
+### 2. Configure environment
+```bash
+cp .env.example .env
+# Edit .env — set MONGODB_URI and PORT
+```
+
+### 3. Start MongoDB
+```bash
+# Local (Homebrew):
+brew services start mongodb-community
+
+# Or with Docker:
+docker run -d -p 27017:27017 --name mongo mongo:7
+```
+
+### 4. Run (frontend + backend together)
+```bash
+npm run dev
+```
+
+This starts:
+- **Express** on `http://localhost:5000`
+- **Vite** on `http://localhost:5173` (proxies `/api/*` to Express)
+
+### Separate terminals
+```bash
+npm run server        # Express only
+npm run dev:client    # Vite only
+```
+
+## Production
+
+```bash
+npm run build
+# Serve dist/ with any static host
+# Point VITE_API_URL in .env to your deployed API
+```
+
+## MongoDB Atlas (cloud)
+
+Replace `MONGODB_URI` in `.env` with your Atlas connection string:
+```
+MONGODB_URI=mongodb+srv://<user>:<pass>@cluster.mongodb.net/family-food-tracker
+```

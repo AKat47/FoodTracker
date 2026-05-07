@@ -1,0 +1,28 @@
+export const CATEGORIES = ["Eat Outside", "Buy Outside", "Order In"];
+
+export const MEMBERS = ["Everyone", "Dad", "Mom", "Kid 1", "Kid 2"];
+
+export const EMOJI_MAP = {
+  "Eat Outside": "🍽️",
+  "Buy Outside": "🛍️",
+  "Order In":    "📦",
+};
+
+export const COLORS = {
+  "Eat Outside": { bg: "#FFF0E6", accent: "#E8642A", light: "#FFD9C0" },
+  "Buy Outside": { bg: "#E6F4FF", accent: "#2A7CE8", light: "#C0D9FF" },
+  "Order In":    { bg: "#E6FFF0", accent: "#2ABA5E", light: "#C0FFD9" },
+};
+
+export const BLANK_FORM = {
+  category: "Eat Outside",
+  member:   "Dad",
+  item:     "",
+  amount:   "",
+  date:     new Date().toISOString().split("T")[0],
+  note:     "",
+};
+
+export const SHEET_NAME = "FamilyFoodTracker";
+export const MCP_URL    = "https://drivemcp.googleapis.com/mcp/v1";
+export const MODEL      = "claude-sonnet-4-20250514";
