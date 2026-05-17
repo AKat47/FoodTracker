@@ -1,6 +1,7 @@
 const TABS = [
   { id: "home",  label: "📋 Log"   },
   { id: "stats", label: "📊 Stats" },
+  { id: "scan",  label: "📷 Scan"  },
 ];
 
 export function TabBar({ view, onChange }) {

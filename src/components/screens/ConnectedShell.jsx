@@ -5,6 +5,7 @@ import { FAB }          from "../layout/FAB";
 import { HomeView }     from "./HomeView";
 import { StatsView }    from "./StatsView";
 import { AddForm }      from "../form/AddForm";
+import { ScanView }     from "../scan/ScanView";
 
 export function ConnectedShell({ sheets, toast, form, setForm, editId, startEdit, resetForm }) {
   const [view, setView] = useState("home");
@@ -26,6 +27,12 @@ export function ConnectedShell({ sheets, toast, form, setForm, editId, startEdit
   const handleCancel = ()      => { resetForm(); setView("home"); };
   const openAdd      = ()      => { resetForm(); setView("add"); };
 
+  // After scan saves, refresh entries and go home
+  const handleScanSaved = () => {
+    sheets.refresh(toast.show);
+    setView("home");
+  };
+
   return (
     <>
       <div className="header">
@@ -36,11 +43,11 @@ export function ConnectedShell({ sheets, toast, form, setForm, editId, startEdit
         />
         <TabBar
           view={view === "add" ? "home" : view}
-          onChange={setView}
+          onChange={(v) => { resetForm(); setView(v); }}
         />
       </div>
 
-      {view === "home" && (
+      {view === "home"  && (
         <HomeView
           entries={sheets.entries}
           onEdit={handleEdit}
@@ -49,7 +56,8 @@ export function ConnectedShell({ sheets, toast, form, setForm, editId, startEdit
         />
       )}
       {view === "stats" && <StatsView entries={sheets.entries} />}
-      {view === "add" && (
+      {view === "scan"  && <ScanView onSaved={handleScanSaved} />}
+      {view === "add"   && (
         <AddForm
           form={form}
           setForm={setForm}
@@ -60,7 +68,7 @@ export function ConnectedShell({ sheets, toast, form, setForm, editId, startEdit
         />
       )}
 
-      {view !== "add" && <FAB onClick={openAdd} />}
+      {view !== "add" && view !== "scan" && <FAB onClick={openAdd} />}
     </>
   );
 }

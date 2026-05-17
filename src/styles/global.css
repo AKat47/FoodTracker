@@ -149,3 +149,160 @@ button { cursor: pointer; font-family: inherit; border: none; }
 /* ── Spinner ── */
 .spinner { width: 16px; height: 16px; border: 2px solid rgba(255,255,255,0.3); border-top-color: #fff; border-radius: 50%; animation: spin 0.7s linear infinite; display: inline-block; }
 @keyframes spin { to { transform: rotate(360deg); } }
+
+/* ── ScanView ─────────────────────────────────────────────────────────────── */
+@keyframes scanLine {
+  0%   { top: 0;    opacity: 0; }
+  10%  { opacity: 1; }
+  90%  { opacity: 1; }
+  100% { top: 100%; opacity: 0; }
+}
+@keyframes scanPulse {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50%       { opacity: 0.5; transform: scale(1.1); }
+}
+@keyframes detFadeUp {
+  from { opacity: 0; transform: translateY(6px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+.scan-root { padding: 0 16px 100px; }
+
+.scan-hero { padding: 20px 0 18px; }
+.scan-kicker { font-size: 11px; text-transform: uppercase; letter-spacing: 2px; color: var(--ink-soft); margin-bottom: 8px; }
+.scan-headline { font-family: 'Fraunces', Georgia, serif; font-size: 34px; font-weight: 600; line-height: 1.1; color: var(--ink); margin: 0; }
+.scan-headline-accent { color: var(--c1); font-style: italic; }
+
+/* Dropzone */
+.scan-dropzone {
+  position: relative; background: var(--ink); border-radius: 20px; aspect-ratio: 4/3;
+  display: grid; place-items: center; overflow: hidden; cursor: pointer;
+  box-shadow: 5px 5px 0 var(--c1); border: 2px solid var(--ink);
+  transition: box-shadow 0.15s;
+}
+.scan-dropzone:hover { box-shadow: 3px 3px 0 var(--c1); }
+.scan-drop-inner { text-align: center; padding: 32px; }
+.scan-drop-icon  { font-size: 52px; margin-bottom: 14px; }
+.scan-drop-title { font-family: 'Fraunces', Georgia, serif; font-size: 20px; color: var(--bg); margin-bottom: 6px; }
+.scan-drop-sub   { font-size: 13px; color: rgba(244,239,230,0.5); margin-bottom: 20px; }
+.scan-upload-btn {
+  padding: 10px 22px; border-radius: 999px; font-size: 13px; font-weight: 600;
+  background: var(--c1); color: #fff; border: none; cursor: pointer;
+}
+
+/* Corner brackets */
+.scan-corners { position: absolute; inset: 0; pointer-events: none; }
+.sc { position: absolute; width: 28px; height: 28px; border: 2px solid rgba(244,239,230,0.3); }
+.sc.tl { top: 12px;    left: 12px;  border-right: none; border-bottom: none; }
+.sc.tr { top: 12px;    right: 12px; border-left:  none; border-bottom: none; }
+.sc.bl { bottom: 12px; left: 12px;  border-right: none; border-top:    none; }
+.sc.br { bottom: 12px; right: 12px; border-left:  none; border-top:    none; }
+.scan-corners.live .sc { border-color: var(--c1); }
+
+/* Scanning frame */
+.scan-frame {
+  position: relative; background: var(--ink); border-radius: 20px; overflow: hidden;
+  aspect-ratio: 4/3; border: 2px solid var(--ink); box-shadow: 5px 5px 0 var(--c1);
+}
+.scan-img { width: 100%; height: 100%; object-fit: cover; opacity: 0.75; }
+.scan-line {
+  position: absolute; left: 0; right: 0; height: 60px; pointer-events: none;
+  background: linear-gradient(to bottom, transparent, rgba(255,107,71,0.5), rgba(255,107,71,0.8), rgba(255,107,71,0.5), transparent);
+  animation: scanLine 2s ease-in-out infinite;
+}
+.scan-status-pill {
+  position: absolute; top: 14px; left: 50%; transform: translateX(-50%);
+  background: rgba(0,0,0,0.75); backdrop-filter: blur(6px);
+  color: var(--bg); padding: 6px 14px; border-radius: 999px;
+  font-size: 11px; letter-spacing: 1px; text-transform: uppercase; font-weight: 600;
+  display: flex; align-items: center; gap: 7px; white-space: nowrap;
+}
+.scan-pulse-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--c1); animation: scanPulse 1.1s ease-in-out infinite; }
+
+/* Detection boxes */
+.det-box {
+  position: absolute; border: 2px solid var(--c1); border-radius: 3px; pointer-events: none;
+  animation: detFadeUp 0.35s ease-out backwards;
+}
+.det-box.done { border-color: var(--c3); }
+.det-label {
+  position: absolute; top: -20px; left: -2px;
+  background: var(--c1); color: #fff; padding: 2px 7px;
+  font-size: 9px; font-weight: 700; letter-spacing: 0.5px; text-transform: uppercase;
+  border-radius: 3px 3px 0 0; white-space: nowrap; font-family: 'Inter', sans-serif;
+}
+.det-label.done { background: var(--c3); }
+.det-label.right { left: auto; right: -2px; }
+
+.scan-tip { font-size: 12px; color: var(--ink-soft); margin-top: 16px; font-style: italic; text-align: center; line-height: 1.5; }
+
+/* Review layout */
+.scan-review-grid { display: grid; grid-template-columns: 1fr; gap: 16px; }
+.scan-thumb-wrap  { position: relative; }
+.scan-thumb { width: 100%; max-height: 200px; object-fit: cover; border-radius: 16px; border: 2px solid var(--rule); display: block; }
+.scan-thumb-badge {
+  position: absolute; top: 10px; left: 10px;
+  background: var(--c3); color: #fff; font-size: 10px; font-weight: 700;
+  padding: 3px 10px; border-radius: 999px; letter-spacing: 0.5px;
+}
+.scan-retake { position: absolute; top: 10px; right: 10px; background: rgba(0,0,0,0.55); color: #fff; font-size: 11px; font-weight: 600; padding: 4px 10px; border-radius: 999px; border: none; cursor: pointer; }
+
+.scan-form-panel { display: flex; flex-direction: column; gap: 14px; }
+
+.scan-field { display: flex; flex-direction: column; gap: 5px; }
+.scan-label { font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 1.5px; color: var(--ink-soft); }
+.scan-input {
+  padding: 11px 14px; border-radius: 12px; border: 1.5px solid var(--rule);
+  background: var(--panel); font-size: 14px; color: var(--ink); width: 100%;
+  transition: border-color 0.15s;
+}
+.scan-input:focus { border-color: var(--ink); }
+.scan-input.big   { font-family: 'Fraunces', Georgia, serif; font-size: 24px; font-weight: 600; }
+
+.scan-field-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+
+/* Segmented control for categories */
+.scan-seg { display: flex; flex-direction: column; gap: 6px; }
+.scan-seg-btn {
+  padding: 10px 14px; border-radius: 12px; font-size: 13px; font-weight: 600;
+  background: var(--panel); color: var(--ink-soft); border: 1.5px solid var(--rule);
+  text-align: left; cursor: pointer; transition: all 0.15s;
+}
+.scan-seg-btn.active           { color: #fff; border-color: transparent; box-shadow: 3px 3px 0 rgba(0,0,0,0.15); }
+.scan-seg-btn.active.cat-eat   { background: var(--c1); }
+.scan-seg-btn.active.cat-buy   { background: var(--c4); }
+.scan-seg-btn.active.cat-order { background: var(--c3); }
+
+/* Member chips */
+.scan-members { display: flex; gap: 6px; flex-wrap: wrap; }
+.scan-member-btn {
+  padding: 7px 14px; border-radius: 999px; font-size: 13px; font-weight: 600;
+  background: var(--panel); color: var(--ink-soft); border: 1.5px solid var(--rule);
+  cursor: pointer; transition: all 0.15s;
+}
+.scan-member-btn.active { background: var(--ink); color: var(--bg); border-color: var(--ink); box-shadow: 2px 2px 0 rgba(0,0,0,0.2); }
+
+/* Actions */
+.scan-actions { display: flex; gap: 10px; padding-top: 6px; }
+.scan-save-btn {
+  flex: 1; padding: 14px; border-radius: 14px; font-size: 15px; font-weight: 700;
+  background: var(--ink); color: var(--bg); border: none; cursor: pointer;
+  box-shadow: 4px 4px 0 var(--c1); transition: box-shadow 0.15s;
+}
+.scan-save-btn:hover:not(.disabled) { box-shadow: 2px 2px 0 var(--c1); }
+.scan-save-btn.disabled { background: var(--rule); color: var(--ink-soft); box-shadow: none; cursor: not-allowed; }
+.scan-discard-btn {
+  padding: 14px 18px; border-radius: 14px; font-size: 14px; font-weight: 600;
+  background: transparent; color: var(--ink-soft); border: 1.5px solid var(--rule); cursor: pointer;
+}
+
+/* Saved state */
+.scan-saved-overlay { text-align: center; padding: 48px 16px; }
+.scan-saved-check {
+  width: 72px; height: 72px; border-radius: 50%; background: var(--c3); color: #fff;
+  display: grid; place-items: center; font-size: 36px; margin: 0 auto 20px;
+  box-shadow: 4px 4px 0 rgba(0,0,0,0.15);
+}
+.scan-saved-title { font-family: 'Fraunces', Georgia, serif; font-size: 36px; color: var(--ink); margin-bottom: 10px; }
+.scan-saved-sub   { font-size: 14px; color: var(--ink-soft); line-height: 1.6; margin-bottom: 28px; }
+.scan-saved-actions { display: flex; gap: 10px; justify-content: center; }

@@ -1,10 +1,10 @@
-/** Format a number as a dollar string: "$12.50" */
+/** Format a number as a rupee string: "₹12.50" */
 export const formatCurrency = (n) =>
-  "$" + Number(n || 0).toFixed(2);
+  "₹" + Number(n || 0).toFixed(2);
 
 /** Format an ISO date string as "Mon, Jan 1" */
 export const formatDate = (d) =>
-  new Date(d + "T12:00:00").toLocaleDateString("en-US", {
+  new Date(d + "T12:00:00").toLocaleDateString("en-IN", {
     weekday: "short",
     month:   "short",
     day:     "numeric",

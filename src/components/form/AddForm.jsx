@@ -38,7 +38,7 @@ export function AddForm({ form, setForm, editId, onSave, onCancel, saving }) {
       </FormField>
 
       <div className="form-row">
-        <FormField label="Amount ($)">
+        <FormField label="Amount (₹)">
           <input
             className="form-input"
             type="number"
