@@ -26,3 +26,33 @@ export async function connectDB(uri) {
 
 mongoose.connection.on("disconnected", () => console.warn("[DB] Disconnected"));
 mongoose.connection.on("error",        (err) => console.error("[DB] Error:", err.message));
+
+/**
+ * Connect for serverless environments (e.g. Vercel functions).
+ * Caches the connection promise on `global` so warm invocations of the
+ * same function instance reuse it instead of reconnecting per-request,
+ * and fails fast (no multi-attempt retry loop) to stay under function
+ * timeouts on a cold start.
+ */
+const globalForMongo = globalThis;
+
+export async function connectServerless(uri) {
+  if (!globalForMongo._mongooseConn) {
+    globalForMongo._mongooseConn = { promise: null };
+  }
+  const cache = globalForMongo._mongooseConn;
+
+  if (mongoose.connection.readyState === 1) return mongoose.connection;
+
+  if (!cache.promise) {
+    cache.promise = mongoose
+      .connect(uri, { serverSelectionTimeoutMS: 8000 })
+      .catch((err) => {
+        cache.promise = null; // allow retry on next invocation
+        throw err;
+      });
+  }
+
+  await cache.promise;
+  return mongoose.connection;
+}

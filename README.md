@@ -6,15 +6,21 @@ A mobile-first React app that tracks food your family eats outside, buys outside
 
 ```
 family-food-tracker/
-├── server/                     ← Express + MongoDB backend
+├── server/                     ← Express + MongoDB backend (local dev)
 │   ├── index.js                  Entry point — boot Express, connect DB
-│   ├── db.js                     Mongoose connection with retry logic
+│   ├── db.js                     Mongoose connection (boot retry + serverless-cached)
 │   ├── models/
 │   │   └── Entry.js              Mongoose schema & model
 │   ├── routes/
 │   │   └── entries.js            CRUD + aggregation routes
 │   └── middleware/
 │       └── errorHandler.js       Central error handler
+│
+├── api/
+│   └── index.js                 ← Vercel serverless entry point (wraps the same
+│                                    Express app/routes/model as server/, with a
+│                                    cached DB connection instead of boot-time retry)
+├── vercel.json                  Rewrites /api/* to the serverless function
 │
 └── src/                        ← React frontend (Vite)
     ├── constants/index.js        Categories, members, colours
@@ -102,3 +108,21 @@ Replace `MONGODB_URI` in `.env` with your Atlas connection string:
 ```
 MONGODB_URI=mongodb+srv://<user>:<pass>@cluster.mongodb.net/family-food-tracker
 ```
+
+## Deploying to Vercel
+
+Vercel runs the frontend as a static build and `api/index.js` as a serverless
+function (rewritten from `/api/*` via `vercel.json`) — there's no long-lived
+Express process, so this needs a **hosted** MongoDB (Atlas), not `localhost`.
+
+1. Create a free [MongoDB Atlas](https://cloud.mongodb.com) cluster and grab
+   its connection string.
+2. In the Vercel project settings, add an environment variable:
+   ```
+   MONGODB_URI=mongodb+srv://<user>:<pass>@cluster.mongodb.net/family-food-tracker
+   ```
+3. Push to the connected Git branch (or run `vercel deploy`). Vercel
+   auto-detects the Vite framework (`npm run build` → `dist/`) and picks up
+   `api/index.js` as a Node function automatically — no other config needed.
+4. Frontend calls to `/api/*` resolve on the same domain as the deployed app
+   (see `src/api/mongoApi.js`), so `VITE_API_URL` doesn't need to be set.
