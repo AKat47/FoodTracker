@@ -3,6 +3,7 @@ import { AppHeader }    from "../layout/AppHeader";
 import { TabBar }       from "../layout/TabBar";
 import { FAB }          from "../layout/FAB";
 import { HomeView }     from "./HomeView";
+import { CalendarView } from "./CalendarView";
 import { StatsView }    from "./StatsView";
 import { AddForm }      from "../form/AddForm";
 import { ScanView }     from "../scan/ScanView";
@@ -55,6 +56,7 @@ export function ConnectedShell({ sheets, toast, form, setForm, editId, startEdit
           deletingId={sheets.deletingId}
         />
       )}
+      {view === "calendar" && <CalendarView entries={sheets.entries} />}
       {view === "stats" && <StatsView entries={sheets.entries} />}
       {view === "scan"  && <ScanView onSaved={handleScanSaved} />}
       {view === "add"   && (

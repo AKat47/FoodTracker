@@ -16,3 +16,24 @@ export const groupByDate = (arr) =>
     (acc[e.date] = acc[e.date] || []).push(e);
     return acc;
   }, {});
+
+/** Convert a local Date to a "YYYY-MM-DD" string without any UTC shift */
+export const toISODate = (d) => {
+  const y   = d.getFullYear();
+  const m   = String(d.getMonth() + 1).padStart(2, "0");
+  const day = String(d.getDate()).padStart(2, "0");
+  return `${y}-${m}-${day}`;
+};
+
+/** Sunday-start Date for the week containing d */
+export const startOfWeek = (d) => {
+  const copy = new Date(d.getFullYear(), d.getMonth(), d.getDate());
+  copy.setDate(copy.getDate() - copy.getDay());
+  return copy;
+};
+
+/** 1-indexed day-of-year for d */
+export const dayOfYear = (d) => {
+  const start = new Date(d.getFullYear(), 0, 1);
+  return Math.floor((d - start) / 86400000) + 1;
+};
