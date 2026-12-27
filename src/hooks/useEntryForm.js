@@ -1,9 +1,9 @@
 import { useState, useCallback } from "react";
-import { BLANK_FORM } from "../constants";
+import { blankForm } from "../constants";
 
 /** Manages add/edit form state */
 export function useEntryForm() {
-  const [form,   setForm]   = useState(BLANK_FORM);
+  const [form,   setForm]   = useState(blankForm);
   const [editId, setEditId] = useState(null);
 
   /** Populate the form with an existing entry for editing */
@@ -14,7 +14,7 @@ export function useEntryForm() {
 
   /** Reset the form to defaults */
   const reset = useCallback(() => {
-    setForm(BLANK_FORM);
+    setForm(blankForm());
     setEditId(null);
   }, []);
 

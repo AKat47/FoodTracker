@@ -1,3 +1,5 @@
+import { toISODate } from "../utils";
+
 export const CATEGORIES = ["Eat Outside", "Buy Outside", "Order In"];
 
 export const MEMBERS = ["Everyone", "Dad", "Mom", "Kid 1", "Kid 2"];
@@ -14,14 +16,18 @@ export const COLORS = {
   "Order In":    { bg: "#E6FFF0", accent: "#2ABA5E", light: "#C0FFD9" },
 };
 
-export const BLANK_FORM = {
+/** A fresh blank form dated today in the user's local timezone. Call it each
+ *  time a form is opened or reset, so the date doesn't go stale past midnight. */
+export const blankForm = () => ({
   category: "Eat Outside",
   member:   "Dad",
   item:     "",
   amount:   "",
-  date:     new Date().toISOString().split("T")[0],
+  date:     toISODate(new Date()),
   note:     "",
-};
+});
+
+export const BLANK_FORM = blankForm();
 
 export const SHEET_NAME = "FamilyFoodTracker";
 export const MCP_URL    = "https://drivemcp.googleapis.com/mcp/v1";
