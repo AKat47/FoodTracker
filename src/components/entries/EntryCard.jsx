@@ -26,6 +26,16 @@ export function EntryCard({ entry, onEdit, onDelete, deleting }) {
           <div className="entry-amount">{formatCurrency(entry.amount)}</div>
         </div>
         <EntryBadges category={entry.category} member={entry.member} />
+        {entry.items?.length > 0 && (
+          <ul className="entry-items" aria-label="Items on this bill">
+            {entry.items.map((it, i) => (
+              <li key={i}>
+                <span>{it.quantity > 1 && <span className="qty">{it.quantity}×</span>}{it.name}</span>
+                {it.amount > 0 && <span>{formatCurrency(it.amount)}</span>}
+              </li>
+            ))}
+          </ul>
+        )}
         {entry.note && <div className="entry-note">"{entry.note}"</div>}
         <EntryActions
           onEdit={onEdit}

@@ -227,6 +227,12 @@ button { cursor: pointer; font-family: inherit; border: none; }
 .sc.bl { bottom: 12px; left: 12px;  border-right: none; border-top:    none; }
 .sc.br { bottom: 12px; right: 12px; border-left:  none; border-top:    none; }
 
+.scan-reading { display: flex; align-items: center; justify-content: center; gap: 10px; margin: 16px 0; font-size: 14px; color: var(--ink); }
+.scan-reading .spinner { border-color: rgba(0,0,0,0.15); border-top-color: var(--c1); }
+.scan-banner { border-radius: 14px; padding: 10px 14px; margin-bottom: 14px; font-size: 13px; font-weight: 500; }
+.scan-banner.ok   { background: #E6FFF0; color: #1E7A43; border: 1.5px solid #C0FFD9; }
+.scan-banner.warn { background: #FFE8E3; color: var(--c1); border: 1.5px solid #FFCFC5; }
+
 .scan-tip { font-size: 12px; color: var(--ink-soft); margin-top: 16px; font-style: italic; text-align: center; line-height: 1.5; }
 
 /* Review layout */
@@ -246,6 +252,17 @@ button { cursor: pointer; font-family: inherit; border: none; }
 }
 .scan-input:focus { border-color: var(--ink); }
 .scan-input.big   { font-family: 'Fraunces', Georgia, serif; font-size: 24px; font-weight: 600; }
+
+.scan-item-row { display: grid; grid-template-columns: 1fr 56px 84px 32px; gap: 6px; align-items: center; }
+.scan-item-row .scan-input { padding: 9px 10px; font-size: 13px; }
+.scan-item-remove { height: 32px; border-radius: 10px; border: 1.5px solid var(--rule); background: transparent; color: var(--ink-soft); cursor: pointer; }
+.scan-item-add { align-self: flex-start; background: transparent; border: none; color: var(--c1); font-weight: 600; font-size: 13px; padding: 4px 0; cursor: pointer; }
+.scan-items-empty, .scan-items-diff { font-size: 12px; color: var(--ink-soft); margin: 0; line-height: 1.4; }
+
+/* Bill items under an entry in the log */
+.entry-items { list-style: none; margin: 8px 0 0; padding: 8px 0 0; border-top: 1px dashed var(--rule); }
+.entry-items li { display: flex; justify-content: space-between; gap: 8px; font-size: 12px; color: var(--ink-soft); padding: 2px 0; }
+.entry-items .qty { color: var(--ink); font-weight: 600; margin-right: 4px; }
 
 .scan-field-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 

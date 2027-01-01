@@ -27,6 +27,25 @@ describe("SummaryStrip", () => {
 });
 
 describe("EntryCard", () => {
+  it("lists a bill's items under it, with quantities and prices", () => {
+    const bill = {
+      ...entries[0], item: "Hotel Saravana", amount: 230,
+      items: [{ name: "Masala Dosa", quantity: 2, amount: 160 }, { name: "Water", quantity: 1, amount: 0 }],
+    };
+    render(<EntryCard entry={bill} onEdit={vi.fn()} onDelete={vi.fn()} deleting={false} />);
+    const list = screen.getByRole("list", { name: "Items on this bill" });
+    const rows = within(list).getAllByRole("listitem");
+    expect(rows).toHaveLength(2);
+    expect(rows[0]).toHaveTextContent("2×Masala Dosa₹160.00");
+    expect(rows[1]).toHaveTextContent(/^Water$/);
+    expect(screen.getByText("₹230.00")).toBeInTheDocument();
+  });
+
+  it("shows no item list for an entry without items", () => {
+    render(<EntryCard entry={entries[0]} onEdit={vi.fn()} onDelete={vi.fn()} deleting={false} />);
+    expect(screen.queryByRole("list", { name: "Items on this bill" })).not.toBeInTheDocument();
+  });
+
   it("renders item, amount and note and wires up actions", async () => {
     const onEdit = vi.fn();
     const onDelete = vi.fn();

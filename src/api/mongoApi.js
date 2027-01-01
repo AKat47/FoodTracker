@@ -14,7 +14,8 @@ async function request(path, options = {}) {
     headers,
   });
 
-  const data = await res.json();
+  // An error page from the host (e.g. a Vercel timeout) may not be JSON.
+  const data = await res.json().catch(() => ({}));
 
   if (!res.ok) {
     throw Object.assign(
@@ -76,4 +77,16 @@ export async function deleteEntry(id) {
  */
 export async function fetchStats() {
   return request("/entries/stats/summary");
+}
+
+/**
+ * Read a bill photo on the server.
+ * @param {{ image: string, mediaType: string }} photo  base64 image data
+ * @returns {Promise<{ merchant, date, total, category, items }>}
+ */
+export async function scanReceipt(photo) {
+  return request("/scan", {
+    method: "POST",
+    body:   JSON.stringify(photo),
+  });
 }

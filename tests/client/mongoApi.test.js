@@ -5,6 +5,7 @@ import {
   updateEntry,
   deleteEntry,
   fetchStats,
+  scanReceipt,
 } from "../../src/api/mongoApi";
 import { setAccessKey, getAccessKey } from "../../src/api/accessKey";
 
@@ -97,5 +98,20 @@ describe("mongoApi", () => {
   it("attaches the HTTP status to thrown errors", async () => {
     mockFetch({ error: "Access key missing or incorrect" }, { ok: false, status: 401 });
     await expect(fetchEntries()).rejects.toMatchObject({ status: 401, message: "Access key missing or incorrect" });
+  });
+
+  it("scanReceipt POSTs the photo to /api/scan with the access key", async () => {
+    setAccessKey("k");
+    const f = mockFetch({ merchant: "Cafe", total: 90, items: [] });
+    await expect(scanReceipt({ image: "QUJD", mediaType: "image/jpeg" })).resolves.toMatchObject({ merchant: "Cafe" });
+    expect(f.mock.calls[0][0]).toBe("/api/scan");
+    expect(f.mock.calls[0][1]).toMatchObject({ method: "POST", headers: { "X-Access-Key": "k" } });
+    expect(JSON.parse(f.mock.calls[0][1].body)).toEqual({ image: "QUJD", mediaType: "image/jpeg" });
+  });
+
+  it("gives a status error, not a JSON error, when the host returns an HTML error page", async () => {
+    const fn = vi.fn().mockResolvedValue({ ok: false, status: 504, json: () => Promise.reject(new SyntaxError("Unexpected token <")) });
+    vi.stubGlobal("fetch", fn);
+    await expect(fetchEntries()).rejects.toMatchObject({ status: 504, message: "Request failed (504)" });
   });
 });

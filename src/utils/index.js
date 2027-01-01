@@ -37,3 +37,4 @@ export const dayOfYear = (d) => {
   const start = new Date(d.getFullYear(), 0, 1);
   return Math.floor((d - start) / 86400000) + 1;
 };
+

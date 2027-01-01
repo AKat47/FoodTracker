@@ -33,6 +33,20 @@ describe("Entry model", () => {
 });
 
 describe("Entry model limits", () => {
+  it("stores bill items and defaults to none", () => {
+    expect(new Entry(valid).items).toHaveLength(0);
+    const e = new Entry({ ...valid, items: [{ name: " Dosa ", quantity: 2, amount: 160 }] });
+    expect(e.validateSync()).toBeUndefined();
+    expect(e.toJSON().items).toEqual([{ name: "Dosa", quantity: 2, amount: 160 }]);
+  });
+
+  it("rejects bad items and more than 100 of them", () => {
+    const bad = new Entry({ ...valid, items: [{ name: "", amount: -1 }] }).validateSync();
+    expect(Object.keys(bad.errors).sort()).toEqual(["items.0.amount", "items.0.name"]);
+    const many = new Entry({ ...valid, items: Array.from({ length: 101 }, () => ({ name: "x" })) }).validateSync();
+    expect(Object.keys(many.errors)).toContain("items");
+  });
+
   it("requires dates in YYYY-MM-DD form", () => {
     const err = new Entry({ ...valid, date: "01/02/2024" }).validateSync();
     expect(Object.keys(err.errors)).toEqual(["date"]);

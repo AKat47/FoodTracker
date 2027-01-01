@@ -5,6 +5,7 @@ import { connectDB }     from "./db.js";
 import entriesRouter     from "./routes/entries.js";
 import { errorHandler }  from "./middleware/errorHandler.js";
 import { requireAccessKey } from "./middleware/auth.js";
+import { makeScanRouter }   from "./routes/scan.js";
 
 const app  = express();
 const PORT = process.env.PORT || 5000;
@@ -12,6 +13,10 @@ const PORT = process.env.PORT || 5000;
 // ── Middleware ────────────────────────────────────────────────────────────────
 app.disable("x-powered-by");
 app.use(cors({ origin: "http://localhost:5173" }));  // Vite dev server
+
+// Bill scanning: bigger body limit for the photo; no database needed.
+app.use("/api/scan", requireAccessKey({ allowWhenUnset: true }), express.json({ limit: "5mb" }), makeScanRouter());
+
 app.use(express.json({ limit: "20kb" }));
 
 // ── Health check ──────────────────────────────────────────────────────────────

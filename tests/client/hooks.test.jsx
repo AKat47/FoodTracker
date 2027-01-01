@@ -73,7 +73,7 @@ describe("useEntries", () => {
       result.current.save({ ...e2, id: undefined, amount: "300", note: undefined, extra: 1 }, null, vi.fn(), onDone)
     );
     expect(api.createEntry).toHaveBeenCalledWith({
-      category: "Order In", member: "Mom", item: "Pizza", amount: 300, date: "2024-01-02", note: "",
+      category: "Order In", member: "Mom", item: "Pizza", amount: 300, date: "2024-01-02", note: "", items: [],
     });
     expect(result.current.entries).toEqual([e2, e1]);
     expect(result.current.saving).toBe(false);
@@ -89,6 +89,14 @@ describe("useEntries", () => {
     await act(() => result.current.save({ ...updated }, "1", vi.fn(), vi.fn()));
     expect(api.updateEntry).toHaveBeenCalledWith("1", expect.objectContaining({ item: "Masala Dosa" }));
     expect(result.current.entries).toEqual([updated, e2]);
+  });
+
+  it("save keeps a bill's items when it is edited", async () => {
+    const items = [{ name: "Dosa", quantity: 2, amount: 160 }];
+    api.updateEntry.mockResolvedValue({ ...e1, items });
+    const { result } = renderHook(() => useEntries());
+    await act(() => result.current.save({ ...e1, items }, "1", vi.fn(), vi.fn()));
+    expect(api.updateEntry).toHaveBeenCalledWith("1", expect.objectContaining({ items }));
   });
 
   it("save failure keeps state, does not call onDone, and toasts the error", async () => {
