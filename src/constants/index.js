@@ -28,11 +28,3 @@ export const blankForm = () => ({
 });
 
 export const BLANK_FORM = blankForm();
-
-// Legacy Google Sheets sync (src/api/sheetsApi.js, src/hooks/useSheets.js).
-// Not used by the app, which stores entries in MongoDB. It only worked inside
-// a Claude artifact sandbox that supplies credentials; it has no API key.
-export const SHEET_NAME = "FamilyFoodTracker";
-export const MCP_URL    = "https://drivemcp.googleapis.com/mcp/v1";
-// claude-sonnet-4-20250514 was retired by Anthropic on 2026-06-15.
-export const MODEL      = "claude-sonnet-5-6";

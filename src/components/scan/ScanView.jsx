@@ -1,34 +1,39 @@
-import { useState, useRef } from "react";
+import { useState, useRef, useEffect } from "react";
 import { createEntry } from "../../api/mongoApi";
+import { CATEGORIES, EMOJI_MAP, MEMBERS } from "../../constants";
+import { toISODate } from "../../utils";
 
-const CATEGORIES = ["Eat Outside", "Buy Outside", "Order In"];
-const CAT_EMOJI  = { "Eat Outside": "🍽️", "Buy Outside": "🛍️", "Order In": "📦" };
-const MEMBERS    = ["Dad", "Mom", "Kid 1", "Kid 2"];
-const today      = () => new Date().toISOString().split("T")[0];
+const PAYERS = MEMBERS.filter((m) => m !== "Everyone");
 
-export function ScanView({ onSaved }) {
-  const [phase, setPhase]   = useState("idle");   // idle | scanning | review | saved
+// Today's date in the user's local timezone (not UTC), so early-morning
+// entries in India are not dated yesterday.
+const blankScanForm = () => ({
+  item: "", category: CATEGORIES[0], member: PAYERS[0],
+  amount: "", date: toISODate(new Date()), note: "",
+});
+
+/**
+ * Attach a photo of the bill and type in its details while looking at it.
+ * The photo is only shown for reference: it is not read or uploaded.
+ *
+ * - onSaved(entry)  called after an entry is created, so the list can refresh
+ * - onDone()        called when the user goes back to the log
+ * - showToast(msg)  used to report a failed save
+ */
+export function ScanView({ onSaved, onDone, showToast }) {
+  const [phase, setPhase]   = useState("idle");   // idle | review | saved
   const [imgSrc, setImgSrc] = useState(null);
-  const [det, setDet]       = useState({ name: false, date: false, total: false });
-  const [form, setForm]     = useState({
-    item: "", category: "Eat Outside", member: "Dad",
-    amount: "", date: today(), note: "",
-  });
+  const [form, setForm]     = useState(blankScanForm);
   const [saving, setSaving] = useState(false);
   const fileRef = useRef();
 
-  /* ── file picked ── */
+  // Free the previous photo's object URL when it changes or the tab closes.
+  useEffect(() => () => { if (imgSrc) URL.revokeObjectURL(imgSrc); }, [imgSrc]);
+
   const handleFile = (file) => {
     if (!file || !file.type.startsWith("image/")) return;
     setImgSrc(URL.createObjectURL(file));
-    setPhase("scanning");
-    setDet({ name: false, date: false, total: false });
-
-    // stagger detection boxes, then enter review
-    setTimeout(() => setDet(d => ({ ...d, name: true })),  600);
-    setTimeout(() => setDet(d => ({ ...d, date: true })),  1200);
-    setTimeout(() => setDet(d => ({ ...d, total: true })), 1900);
-    setTimeout(() => setPhase("review"), 2600);
+    setPhase("review");
   };
 
   const onDrop = (e) => {
@@ -36,25 +41,30 @@ export function ScanView({ onSaved }) {
     handleFile(e.dataTransfer.files[0]);
   };
 
-  /* ── save ── */
+  const canSave = form.item.trim() && form.amount !== "" && !isNaN(Number(form.amount));
+
   const handleSave = async () => {
-    if (!form.item.trim() || !form.amount || isNaN(Number(form.amount))) return;
+    if (!canSave) return;
     setSaving(true);
     try {
-      // Goes through the shared API client so it sends the access key and
-      // honours VITE_API_URL like every other request.
-      await createEntry(form);
-      setPhase("saved"); onSaved?.();
+      const created = await createEntry({ ...form, amount: Number(form.amount) });
+      setPhase("saved");
+      onSaved?.(created);
     } catch (err) {
       console.error(err);
-    } finally { setSaving(false); }
+      showToast?.(`Failed to save: ${err.message}`);
+    } finally {
+      setSaving(false);
+    }
   };
 
   const reset = () => {
-    setPhase("idle"); setImgSrc(null);
-    setDet({ name: false, date: false, total: false });
-    setForm({ item: "", category: "Eat Outside", member: "Dad", amount: "", date: today(), note: "" });
+    setPhase("idle");
+    setImgSrc(null);
+    setForm(blankScanForm());
   };
+
+  const set = (key) => (e) => setForm((f) => ({ ...f, [key]: e.target.value }));
 
   /* ────────── IDLE ────────── */
   if (phase === "idle") return (
@@ -62,7 +72,7 @@ export function ScanView({ onSaved }) {
       <div className="scan-hero">
         <p className="scan-kicker">New entry</p>
         <h2 className="scan-headline">Snap the bill.<br/>
-          <span className="scan-headline-accent">We'll handle the rest.</span>
+          <span className="scan-headline-accent">Then type it in.</span>
         </h2>
       </div>
 
@@ -70,7 +80,7 @@ export function ScanView({ onSaved }) {
         className="scan-dropzone"
         onClick={() => fileRef.current.click()}
         onDrop={onDrop}
-        onDragOver={e => e.preventDefault()}
+        onDragOver={(e) => e.preventDefault()}
       >
         <div className="scan-corners">
           <span className="sc tl"/><span className="sc tr"/>
@@ -78,45 +88,21 @@ export function ScanView({ onSaved }) {
         </div>
         <div className="scan-drop-inner">
           <div className="scan-drop-icon">📄</div>
-          <p className="scan-drop-title">Tap to upload a receipt</p>
+          <p className="scan-drop-title">Tap to add a receipt photo</p>
           <p className="scan-drop-sub">or drag &amp; drop an image</p>
-          <button className="scan-upload-btn" onClick={e => { e.stopPropagation(); fileRef.current.click(); }}>
+          <button className="scan-upload-btn" onClick={(e) => { e.stopPropagation(); fileRef.current.click(); }}>
             Choose photo…
           </button>
         </div>
       </div>
 
       <input ref={fileRef} type="file" accept="image/*" style={{ display: "none" }}
-        onChange={e => handleFile(e.target.files[0])} />
+        data-testid="scan-file" onChange={(e) => handleFile(e.target.files[0])} />
 
-      <p className="scan-tip">📧 Supports JPG, PNG, HEIC — or just fill the form manually using ＋ Add Entry below.</p>
-    </div>
-  );
-
-  /* ────────── SCANNING ────────── */
-  if (phase === "scanning") return (
-    <div className="scan-root">
-      <div className="scan-hero">
-        <p className="scan-kicker">Reading bill…</p>
-        <h2 className="scan-headline">Hold on while we<br/>
-          <span className="scan-headline-accent">parse your receipt.</span>
-        </h2>
-      </div>
-
-      <div className="scan-frame">
-        <div className="scan-corners live">
-          <span className="sc tl"/><span className="sc tr"/>
-          <span className="sc bl"/><span className="sc br"/>
-        </div>
-        <img src={imgSrc} alt="receipt" className="scan-img" />
-        <div className="scan-line" />
-        <div className="scan-status-pill">
-          <span className="scan-pulse-dot" /> Reading bill…
-        </div>
-        {det.name  && <div className="det-box" style={{ top:"13%", left:"8%", width:"70%", height:"8%" }}><span className="det-label">Merchant · 98%</span></div>}
-        {det.date  && <div className="det-box" style={{ top:"26%", left:"12%", width:"55%", height:"5%" }}><span className="det-label">Date · 97%</span></div>}
-        {det.total && <div className="det-box done" style={{ bottom:"12%", right:"8%", width:"40%", height:"6%" }}><span className="det-label done right">Total · 100%</span></div>}
-      </div>
+      <p className="scan-tip">
+        The photo stays on your device and is only shown while you fill in the details.
+        No photo? Use ＋ Add Entry instead.
+      </p>
     </div>
   );
 
@@ -124,55 +110,53 @@ export function ScanView({ onSaved }) {
   if (phase === "review") return (
     <div className="scan-root">
       <div className="scan-hero">
-        <p className="scan-kicker">Step 2 · Review &amp; confirm</p>
-        <h2 className="scan-headline">Looks right?<br/>
-          <span className="scan-headline-accent">Edit &amp; save.</span>
+        <p className="scan-kicker">Step 2 · Fill in the details</p>
+        <h2 className="scan-headline">Copy from the bill,<br/>
+          <span className="scan-headline-accent">then save.</span>
         </h2>
       </div>
 
       <div className="scan-review-grid">
-        {/* Left: image thumbnail */}
         <div className="scan-thumb-wrap">
-          <img src={imgSrc} alt="receipt" className="scan-thumb" />
-          <div className="scan-thumb-badge">✓ Captured</div>
+          <img src={imgSrc} alt="Receipt photo" className="scan-thumb" />
           <button className="scan-retake" onClick={reset}>↩ Retake</button>
         </div>
 
-        {/* Right: form */}
         <div className="scan-form-panel">
-
           <div className="scan-field">
-            <label className="scan-label">WHAT WAS IT?</label>
-            <input className="scan-input" placeholder="e.g. Dinner at Mahesh Lunch Home"
-              value={form.item} onChange={e => setForm(f => ({ ...f, item: e.target.value }))} />
+            <label className="scan-label" htmlFor="scan-item">WHAT WAS IT?</label>
+            <input id="scan-item" className="scan-input" placeholder="e.g. Dinner at Mahesh Lunch Home"
+              value={form.item} onChange={set("item")} />
           </div>
 
           <div className="scan-field">
-            <label className="scan-label">AMOUNT (₹)</label>
-            <input className="scan-input big" type="number" placeholder="0.00" min="0" step="0.01"
-              value={form.amount} onChange={e => setForm(f => ({ ...f, amount: e.target.value }))} />
+            <label className="scan-label" htmlFor="scan-amount">AMOUNT (₹)</label>
+            <input id="scan-amount" className="scan-input big" type="number" placeholder="0.00" min="0" step="0.01"
+              value={form.amount} onChange={set("amount")} />
           </div>
 
           <div className="scan-field">
-            <label className="scan-label">CATEGORY</label>
+            <span className="scan-label">CATEGORY</span>
             <div className="scan-seg">
-              {CATEGORIES.map(c => (
+              {CATEGORIES.map((c) => (
                 <button key={c}
                   className={`scan-seg-btn${form.category === c ? " active cat-" + c.split(" ")[0].toLowerCase() : ""}`}
-                  onClick={() => setForm(f => ({ ...f, category: c }))}>
-                  {CAT_EMOJI[c]} {c}
+                  aria-pressed={form.category === c}
+                  onClick={() => setForm((f) => ({ ...f, category: c }))}>
+                  {EMOJI_MAP[c]} {c}
                 </button>
               ))}
             </div>
           </div>
 
           <div className="scan-field">
-            <label className="scan-label">WHO PAID?</label>
+            <span className="scan-label">WHO PAID?</span>
             <div className="scan-members">
-              {MEMBERS.map(m => (
+              {PAYERS.map((m) => (
                 <button key={m}
                   className={`scan-member-btn${form.member === m ? " active" : ""}`}
-                  onClick={() => setForm(f => ({ ...f, member: m }))}>
+                  aria-pressed={form.member === m}
+                  onClick={() => setForm((f) => ({ ...f, member: m }))}>
                   {m}
                 </button>
               ))}
@@ -181,22 +165,22 @@ export function ScanView({ onSaved }) {
 
           <div className="scan-field-row">
             <div className="scan-field">
-              <label className="scan-label">DATE</label>
-              <input className="scan-input" type="date"
-                value={form.date} onChange={e => setForm(f => ({ ...f, date: e.target.value }))} />
+              <label className="scan-label" htmlFor="scan-date">DATE</label>
+              <input id="scan-date" className="scan-input" type="date"
+                value={form.date} onChange={set("date")} />
             </div>
             <div className="scan-field">
-              <label className="scan-label">NOTE</label>
-              <input className="scan-input" placeholder="Optional"
-                value={form.note} onChange={e => setForm(f => ({ ...f, note: e.target.value }))} />
+              <label className="scan-label" htmlFor="scan-note">NOTE</label>
+              <input id="scan-note" className="scan-input" placeholder="Optional"
+                value={form.note} onChange={set("note")} />
             </div>
           </div>
 
           <div className="scan-actions">
             <button
-              className={`scan-save-btn${(!form.item.trim() || !form.amount) ? " disabled" : ""}`}
+              className={`scan-save-btn${canSave ? "" : " disabled"}`}
               onClick={handleSave}
-              disabled={saving || !form.item.trim() || !form.amount}>
+              disabled={saving || !canSave}>
               {saving ? "Saving…" : "Save entry →"}
             </button>
             <button className="scan-discard-btn" onClick={reset}>Discard</button>
@@ -217,8 +201,8 @@ export function ScanView({ onSaved }) {
           {form.category} · ₹{Number(form.amount).toFixed(2)} · {form.member}
         </p>
         <div className="scan-saved-actions">
-          <button className="scan-save-btn" onClick={reset}>Scan another</button>
-          <button className="scan-discard-btn" onClick={onSaved}>Back to log</button>
+          <button className="scan-save-btn" onClick={reset}>Add another</button>
+          <button className="scan-discard-btn" onClick={onDone}>Back to log</button>
         </div>
       </div>
     </div>

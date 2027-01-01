@@ -15,9 +15,9 @@ small Express REST API that runs either as a local server or as a single
   week / this month / this year" day-logging and spend stats, and a day sheet
   listing that day's entries.
 - **Stats** – grand total plus breakdowns by category and by member.
-- **Scan** – a "snap the bill" flow: pick a receipt photo, then review and
-  save the entry. The detection animation is cosmetic; there is no OCR yet,
-  so the fields are typed in by hand.
+- **Scan** – pick a receipt photo and type its details in while looking at
+  it. The photo is only shown for reference: it is not read (no OCR) and
+  never leaves the device.
 - **Family access key** – the API only answers requests that carry the shared
   key (see [Security](#security)).
 
@@ -53,9 +53,6 @@ flowchart LR
   Vercel --> Auth
   Local --> Auth
   Model --> DB
-
-  Legacy["Legacy, unused: src/api/sheetsApi.js<br/>Claude API + Google Drive MCP<br/>(Google Sheets storage)"]
-  Legacy -.-|not imported by the app| Hooks
 ```
 
 The same router, model and error handler are used in both deployments:
@@ -90,18 +87,6 @@ sequenceDiagram
   App-->>U: Toast "Saved to MongoDB ✓"
 ```
 
-### About `src/api/sheetsApi.js`
-
-Before MongoDB, the app stored entries in a Google Sheet by calling the
-Claude Messages API straight from the browser with the Google Drive MCP
-server attached (`MCP_URL`, `MODEL` and `SHEET_NAME` in `src/constants`).
-That path only worked inside a Claude artifact sandbox that supplied
-credentials: it sends no API key. The module and `src/hooks/useSheets.js`
-are no longer imported by the app (so they are not in the production bundle);
-only the row-mapping helpers are still unit-tested. If it is ever revived it
-must go through a server-side proxy. **Never put an Anthropic API key in a
-`VITE_*` variable**, because it would be published in the JavaScript bundle.
-
 ## Tech stack
 
 | Layer     | Tools |
@@ -130,9 +115,8 @@ must go through a server-side proxy. **Never put an Anthropic API key in a
 │   ├── main.jsx, App.jsx       Connect screen → ConnectedShell
 │   ├── api/
 │   │   ├── mongoApi.js         REST client used by the app
-│   │   ├── accessKey.js        Stores the family key in localStorage
-│   │   └── sheetsApi.js        Legacy Sheets/Claude client (unused)
-│   ├── hooks/                  useEntries, useEntryForm, useToast, useSheets (legacy)
+│   │   └── accessKey.js        Stores the family key in localStorage
+│   ├── hooks/                  useEntries, useEntryForm, useToast
 │   ├── components/             screens, calendar, entries, filters, form, layout, scan, stats, primitives
 │   ├── constants/, utils/      Categories, members, colours; dates and currency helpers
 │   └── styles/global.css
@@ -140,7 +124,6 @@ must go through a server-side proxy. **Never put an Anthropic API key in a
 │   ├── client/                 Components, hooks, API client, utils, constants
 │   └── server/                 Routes, auth + Vercel function, model
 ├── start.sh                    One-shot local launcher (installs deps, starts MongoDB)
-├── setup-git.command, push-to-github.command   One-off GitHub bootstrap scripts
 └── .github/workflows/ci.yml    CI: npm ci → npm test → npm run build
 ```
 
@@ -252,8 +235,4 @@ The frontend calls `/api/*` on its own domain, so `VITE_API_URL` and
 - Scan does not read the receipt; values are entered manually.
 - `/api/health` on Vercel connects to MongoDB, so it reports DB problems as 500.
 - The family member list (`Dad`, `Mom`, `Kid 1`, `Kid 2`) is hard-coded in
-  `src/constants` and `ScanView`.
-- The legacy Google Sheets module is dead code kept for reference.
-- `setup-git.command` and `push-to-github.command` are one-off bootstrap
-  scripts with hard-coded `~/Desktop/family-food-tracker` paths; the push
-  script force-pushes `main`.
+  `src/constants`.

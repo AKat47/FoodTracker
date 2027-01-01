@@ -123,6 +123,13 @@ describe("useEntries", () => {
     expect(result.current.entries).toEqual([e1]);
     expect(toast).toHaveBeenCalledWith("Delete failed: boom");
   });
+
+  it("addLocal puts an already-saved entry at the top without calling the API", () => {
+    const { result } = renderHook(() => useEntries());
+    const entry = { id: "9", item: "Idli", amount: 80 };
+    act(() => result.current.addLocal(entry));
+    expect(result.current.entries[0]).toEqual(entry);
+  });
 });
 
 describe("useEntryForm", () => {
