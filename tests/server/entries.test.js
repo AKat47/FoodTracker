@@ -101,7 +101,7 @@ describe("PUT /api/entries/:id", () => {
     Entry.findByIdAndUpdate.mockResolvedValue({ id: "abc", ...body });
     const res = await request(makeApp()).put("/api/entries/abc").send(body);
     expect(res.status).toBe(200);
-    expect(Entry.findByIdAndUpdate).toHaveBeenCalledWith("abc", body, { new: true, runValidators: true });
+    expect(Entry.findByIdAndUpdate).toHaveBeenCalledWith("abc", body, { returnDocument: "after", runValidators: true });
   });
 
   it("404s when missing", async () => {
@@ -159,6 +159,48 @@ describe("errorHandler", () => {
 
     Entry.findById.mockRejectedValueOnce(new Error(""));
     res = await request(makeApp()).get("/api/entries/x");
+    expect(res.status).toBe(500);
+    expect(res.body.error).toBe("Internal server error");
+  });
+});
+
+describe("input validation (query-operator injection)", () => {
+  it("rejects object values in the body so they can't become Mongo operators", async () => {
+    const res = await request(makeApp()).post("/api/entries").send({ ...body, member: { $ne: "" } });
+    expect(res.status).toBe(400);
+    expect(res.body.error).toBe("member must be a string");
+    expect(Entry.create).not.toHaveBeenCalled();
+  });
+
+  it("rejects object values on update too", async () => {
+    const res = await request(makeApp()).put("/api/entries/abc").send({ ...body, amount: { $gt: 0 } });
+    expect(res.status).toBe(400);
+    expect(Entry.findByIdAndUpdate).not.toHaveBeenCalled();
+  });
+
+  it("accepts a numeric string amount (as the forms send it)", async () => {
+    Entry.create.mockResolvedValue({ id: "new" });
+    const res = await request(makeApp()).post("/api/entries").send({ ...body, amount: "50" });
+    expect(res.status).toBe(201);
+  });
+
+  it("rejects repeated query filters (which arrive as arrays)", async () => {
+    const res = await request(makeApp()).get("/api/entries?member=Dad&member=Mom");
+    expect(res.status).toBe(400);
+    expect(Entry.find).not.toHaveBeenCalled();
+  });
+
+  it("does not turn bracket syntax into operators (Express 5 simple query parser)", async () => {
+    Entry.find.mockReturnValue({ sort: vi.fn().mockResolvedValue([]) });
+    await request(makeApp()).get("/api/entries?category[$ne]=x");
+    expect(Entry.find).toHaveBeenCalledWith({});
+  });
+});
+
+describe("errorHandler hides server internals", () => {
+  it("returns a generic message for 5xx errors", async () => {
+    Entry.findById.mockRejectedValueOnce(new Error("connect ECONNREFUSED cluster0.internal:27017"));
+    const res = await request(makeApp()).get("/api/entries/x");
     expect(res.status).toBe(500);
     expect(res.body.error).toBe("Internal server error");
   });

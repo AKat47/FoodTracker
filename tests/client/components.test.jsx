@@ -7,6 +7,8 @@ import { EntryCard }    from "../../src/components/entries/EntryCard";
 import { AddForm }      from "../../src/components/form/AddForm";
 import { CalendarGrid } from "../../src/components/calendar/CalendarGrid";
 import { SummaryStrip } from "../../src/components/filters/SummaryStrip";
+import { InitScreen }   from "../../src/components/screens/InitScreen";
+import { getAccessKey, setAccessKey } from "../../src/api/accessKey";
 
 const entries = [
   { id: "1", category: "Eat Outside", member: "Dad", item: "Dosa",  amount: 50,  date: "2024-01-01", note: "" },
@@ -148,5 +150,25 @@ describe("CalendarGrid", () => {
     expect(days[15]).toHaveClass("future");
     await userEvent.click(days[0]);
     expect(onSelect).toHaveBeenCalledWith("2024-02-01");
+  });
+});
+
+describe("InitScreen", () => {
+  it("saves the typed family access key before connecting", async () => {
+    localStorage.clear();
+    const onConnect = vi.fn(() => expect(getAccessKey()).toBe("our-key"));
+    render(<InitScreen onConnect={onConnect} loading={false} error={null} />);
+    const input = screen.getByLabelText("Family access key");
+    expect(input).toHaveAttribute("type", "password");
+    await userEvent.type(input, "our-key");
+    await userEvent.click(screen.getByRole("button", { name: /Connect/ }));
+    expect(onConnect).toHaveBeenCalledTimes(1);
+  });
+
+  it("prefills a previously saved key", () => {
+    setAccessKey("saved-key");
+    render(<InitScreen onConnect={vi.fn()} loading={false} error={null} />);
+    expect(screen.getByLabelText("Family access key")).toHaveValue("saved-key");
+    localStorage.clear();
   });
 });

@@ -1,5 +1,9 @@
 import mongoose from "mongoose";
 
+// Defence in depth against query-operator injection: any `$`-prefixed object
+// that reaches a query filter is treated as a literal value, not an operator.
+mongoose.set("sanitizeFilter", true);
+
 const MAX_RETRIES = 5;
 const RETRY_DELAY = 3000; // ms
 

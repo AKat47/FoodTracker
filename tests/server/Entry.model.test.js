@@ -31,3 +31,15 @@ describe("Entry model", () => {
     expect(mongoose.connection.readyState).toBe(0);
   });
 });
+
+describe("Entry model limits", () => {
+  it("requires dates in YYYY-MM-DD form", () => {
+    const err = new Entry({ ...valid, date: "01/02/2024" }).validateSync();
+    expect(Object.keys(err.errors)).toEqual(["date"]);
+  });
+
+  it("caps the length of free-text fields", () => {
+    const err = new Entry({ ...valid, item: "x".repeat(201), note: "y".repeat(1001), member: "z".repeat(51) }).validateSync();
+    expect(Object.keys(err.errors).sort()).toEqual(["item", "member", "note"]);
+  });
+});

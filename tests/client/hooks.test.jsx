@@ -43,6 +43,14 @@ describe("useEntries", () => {
     expect(result.current.initError).toMatch(/Could not connect/);
   });
 
+  it("connectAndLoad explains a rejected access key", async () => {
+    api.fetchEntries.mockRejectedValue(Object.assign(new Error("Access key missing or incorrect"), { status: 401 }));
+    const { result } = renderHook(() => useEntries());
+    await act(() => result.current.connectAndLoad(vi.fn()));
+    expect(result.current.initState).toBe("error");
+    expect(result.current.initError).toMatch(/access key was not accepted/);
+  });
+
   it("refresh replaces entries, and toasts on failure", async () => {
     api.fetchEntries.mockResolvedValueOnce([e1]).mockRejectedValueOnce(new Error("x"));
     const toast = vi.fn();

@@ -1,4 +1,5 @@
 import { useState, useRef } from "react";
+import { createEntry } from "../../api/mongoApi";
 
 const CATEGORIES = ["Eat Outside", "Buy Outside", "Order In"];
 const CAT_EMOJI  = { "Eat Outside": "🍽️", "Buy Outside": "🛍️", "Order In": "📦" };
@@ -40,12 +41,12 @@ export function ScanView({ onSaved }) {
     if (!form.item.trim() || !form.amount || isNaN(Number(form.amount))) return;
     setSaving(true);
     try {
-      const res = await fetch("/api/entries", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(form),
-      });
-      if (res.ok) { setPhase("saved"); onSaved?.(); }
+      // Goes through the shared API client so it sends the access key and
+      // honours VITE_API_URL like every other request.
+      await createEntry(form);
+      setPhase("saved"); onSaved?.();
+    } catch (err) {
+      console.error(err);
     } finally { setSaving(false); }
   };
 

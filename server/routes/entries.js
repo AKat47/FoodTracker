@@ -3,14 +3,49 @@ import { Entry }  from "../models/Entry.js";
 
 const router = Router();
 
+const STRING_FIELDS = ["category", "member", "item", "date", "note"];
+
+/** Reject a request with a 400 that the central error handler understands. */
+function badRequest(message) {
+  return Object.assign(new Error(message), { status: 400 });
+}
+
+/**
+ * Pick the editable fields from a request body and make sure each one is a
+ * plain value. Objects/arrays are refused so a body such as
+ * { "member": { "$gt": "" } } can never reach Mongoose as a query operator.
+ */
+function pickEntryFields(body = {}) {
+  const { category, member, item, amount, date, note } = body ?? {};
+  const fields = { category, member, item, amount, date, note };
+  for (const name of STRING_FIELDS) {
+    if (fields[name] !== undefined && typeof fields[name] !== "string") {
+      throw badRequest(`${name} must be a string`);
+    }
+  }
+  if (amount !== undefined && typeof amount !== "number" && typeof amount !== "string") {
+    throw badRequest("amount must be a number");
+  }
+  return fields;
+}
+
+/** Query-string filters must be single strings (no arrays or nested objects). */
+function stringFilter(value, name) {
+  if (value === undefined || value === "") return undefined;
+  if (typeof value !== "string") throw badRequest(`${name} filter must be a single string`);
+  return value;
+}
+
 // ── GET /api/entries ─────────────────────────────────────────────────────────
 // Returns all entries sorted newest date first.
 // Optional query params: ?category=...  ?member=...
 router.get("/", async (req, res, next) => {
   try {
-    const filter = {};
-    if (req.query.category) filter.category = req.query.category;
-    if (req.query.member)   filter.member   = req.query.member;
+    const filter   = {};
+    const category = stringFilter(req.query.category, "category");
+    const member   = stringFilter(req.query.member,   "member");
+    if (category) filter.category = category;
+    if (member)   filter.member   = member;
 
     const entries = await Entry
       .find(filter)
@@ -37,8 +72,7 @@ router.get("/:id", async (req, res, next) => {
 // Create a new entry. Body: { category, member, item, amount, date, note }
 router.post("/", async (req, res, next) => {
   try {
-    const { category, member, item, amount, date, note } = req.body;
-    const entry = await Entry.create({ category, member, item, amount, date, note });
+    const entry = await Entry.create(pickEntryFields(req.body));
     res.status(201).json(entry);
   } catch (err) {
     next(err);
@@ -49,11 +83,10 @@ router.post("/", async (req, res, next) => {
 // Replace all editable fields of an existing entry.
 router.put("/:id", async (req, res, next) => {
   try {
-    const { category, member, item, amount, date, note } = req.body;
     const entry = await Entry.findByIdAndUpdate(
       req.params.id,
-      { category, member, item, amount, date, note },
-      { new: true, runValidators: true }
+      pickEntryFields(req.body),
+      { returnDocument: "after", runValidators: true }
     );
     if (!entry) return res.status(404).json({ error: "Entry not found" });
     res.json(entry);

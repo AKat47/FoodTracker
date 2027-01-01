@@ -33,7 +33,11 @@ export function useEntries() {
     } catch (err) {
       console.error(err);
       setInitError(
-        "Could not connect to the server. Make sure the backend is running on port 5000."
+        err.status === 401
+          ? "That access key was not accepted. Check it and try again."
+          : err.status === 503
+            ? "The server is missing its access key setting (APP_ACCESS_KEY). Ask whoever set it up."
+            : "Could not connect to the server. Make sure the backend is running on port 5000."
       );
       setSyncStatus("error");
       setInitState("error");

@@ -1,4 +1,4 @@
-import { COLORS, EMOJI_MAP } from "../../constants";
+import { EMOJI_MAP }        from "../../constants";
 import { formatCurrency }    from "../../utils";
 import { EntryBadges }       from "./EntryBadges";
 import { EntryActions }      from "./EntryActions";

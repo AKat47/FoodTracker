@@ -8,13 +8,16 @@ const entrySchema = new mongoose.Schema(
       enum:     ["Eat Outside", "Buy Outside", "Order In"],
     },
     member: {
-      type:     String,
-      required: true,
+      type:      String,
+      required:  true,
+      trim:      true,
+      maxlength: 50,
     },
     item: {
-      type:     String,
-      required: true,
-      trim:     true,
+      type:      String,
+      required:  true,
+      trim:      true,
+      maxlength: 200,
     },
     amount: {
       type:     Number,
@@ -24,11 +27,13 @@ const entrySchema = new mongoose.Schema(
     date: {
       type:     String,   // stored as "YYYY-MM-DD" for easy sorting
       required: true,
+      match:    [/^\d{4}-\d{2}-\d{2}$/, "date must be YYYY-MM-DD"],
     },
     note: {
-      type:    String,
-      default: "",
-      trim:    true,
+      type:      String,
+      default:   "",
+      trim:      true,
+      maxlength: 1000,
     },
   },
   {
