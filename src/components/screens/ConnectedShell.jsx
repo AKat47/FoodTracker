@@ -28,11 +28,6 @@ export function ConnectedShell({ sheets, toast, form, setForm, editId, startEdit
   const handleCancel = ()      => { resetForm(); setView("home"); };
   const openAdd      = ()      => { resetForm(); setView("add"); };
 
-  // After scan saves, refresh entries and go home
-  const handleScanSaved = () => {
-    sheets.refresh(toast.show);
-    setView("home");
-  };
 
   return (
     <>
@@ -58,7 +53,13 @@ export function ConnectedShell({ sheets, toast, form, setForm, editId, startEdit
       )}
       {view === "calendar" && <CalendarView entries={sheets.entries} />}
       {view === "stats" && <StatsView entries={sheets.entries} />}
-      {view === "scan"  && <ScanView onSaved={handleScanSaved} />}
+      {view === "scan"  && (
+        <ScanView
+          onSaved={sheets.addLocal}
+          onDone={() => setView("home")}
+          showToast={toast.show}
+        />
+      )}
       {view === "add"   && (
         <AddForm
           form={form}

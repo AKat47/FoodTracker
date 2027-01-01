@@ -8,8 +8,8 @@ import {
 
 /**
  * Manages all entry state and CRUD operations against the MongoDB backend.
- * Exposes the same shape as the old useSheets hook so all other components
- * need zero changes.
+ * addLocal(entry) puts an entry that was already saved elsewhere (the Scan
+ * tab) at the top of the list without another round trip.
  */
 export function useEntries() {
   const [entries,     setEntries]     = useState([]);
@@ -116,6 +116,11 @@ export function useEntries() {
     }
   }, []);
 
+  // ── addLocal (entry already saved by another screen) ─────────────────────
+  const addLocal = useCallback((entry) => {
+    setEntries((prev) => [entry, ...prev]);
+  }, []);
+
   return {
     entries,
     initState,
@@ -127,5 +132,6 @@ export function useEntries() {
     refresh,
     save,
     remove,
+    addLocal,
   };
 }
