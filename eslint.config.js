@@ -18,4 +18,9 @@ export default defineConfig([
       parserOptions: { ecmaFeatures: { jsx: true } },
     },
   },
+  {
+    // Express server, Vercel function and tests run on Node
+    files: ['server/**/*.js', 'api/**/*.js', 'tests/**/*.{js,jsx}'],
+    languageOptions: { globals: { ...globals.node, ...globals.vitest } },
+  },
 ])

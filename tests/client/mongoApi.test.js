@@ -6,6 +6,7 @@ import {
   deleteEntry,
   fetchStats,
 } from "../../src/api/mongoApi";
+import { setAccessKey, getAccessKey } from "../../src/api/accessKey";
 
 function mockFetch(body, { ok = true, status = 200 } = {}) {
   const fn = vi.fn().mockResolvedValue({ ok, status, json: () => Promise.resolve(body) });
@@ -15,6 +16,7 @@ function mockFetch(body, { ok = true, status = 200 } = {}) {
 
 beforeEach(() => {
   vi.unstubAllGlobals();
+  localStorage.clear();
 });
 
 describe("mongoApi", () => {
@@ -71,5 +73,29 @@ describe("mongoApi", () => {
   it("falls back to a status-based message when the server gives none", async () => {
     mockFetch({}, { ok: false, status: 503 });
     await expect(fetchEntries()).rejects.toThrow("Request failed (503)");
+  });
+
+  it("sends the stored family access key in the X-Access-Key header", async () => {
+    setAccessKey("  family-key  ");
+    expect(getAccessKey()).toBe("family-key");
+    const f = mockFetch([]);
+    await fetchEntries();
+    expect(f.mock.calls[0][1].headers).toEqual({
+      "Content-Type": "application/json",
+      "X-Access-Key": "family-key",
+    });
+  });
+
+  it("clearing the key stops sending the header", async () => {
+    setAccessKey("k");
+    setAccessKey("");
+    const f = mockFetch([]);
+    await fetchEntries();
+    expect(f.mock.calls[0][1].headers).not.toHaveProperty("X-Access-Key");
+  });
+
+  it("attaches the HTTP status to thrown errors", async () => {
+    mockFetch({ error: "Access key missing or incorrect" }, { ok: false, status: 401 });
+    await expect(fetchEntries()).rejects.toMatchObject({ status: 401, message: "Access key missing or incorrect" });
   });
 });

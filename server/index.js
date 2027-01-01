@@ -4,19 +4,26 @@ import cors      from "cors";
 import { connectDB }     from "./db.js";
 import entriesRouter     from "./routes/entries.js";
 import { errorHandler }  from "./middleware/errorHandler.js";
+import { requireAccessKey } from "./middleware/auth.js";
 
 const app  = express();
 const PORT = process.env.PORT || 5000;
 
 // ── Middleware ────────────────────────────────────────────────────────────────
+app.disable("x-powered-by");
 app.use(cors({ origin: "http://localhost:5173" }));  // Vite dev server
-app.use(express.json());
+app.use(express.json({ limit: "20kb" }));
 
 // ── Health check ──────────────────────────────────────────────────────────────
 app.get("/health", (_req, res) => res.json({ status: "ok" }));
 
 // ── Routes ────────────────────────────────────────────────────────────────────
-app.use("/api/entries", entriesRouter);
+// Locally the access key is optional (open if APP_ACCESS_KEY is unset) so
+// `npm run dev` keeps working out of the box; set it to test the key flow.
+if (!process.env.APP_ACCESS_KEY) {
+  console.warn("[Server] APP_ACCESS_KEY is not set: /api/entries is open to anyone who can reach this port");
+}
+app.use("/api/entries", requireAccessKey({ allowWhenUnset: true }), entriesRouter);
 
 // ── Central error handler (must be last) ─────────────────────────────────────
 app.use(errorHandler);

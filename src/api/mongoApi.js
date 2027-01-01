@@ -1,17 +1,26 @@
+import { getAccessKey } from "./accessKey";
+
 const BASE_URL = import.meta.env.VITE_API_URL || "/api";
 
 // ── Shared fetch helper ───────────────────────────────────────────────────────
 
 async function request(path, options = {}) {
+  const headers = { "Content-Type": "application/json" };
+  const accessKey = getAccessKey();
+  if (accessKey) headers["X-Access-Key"] = accessKey;
+
   const res = await fetch(`${BASE_URL}${path}`, {
-    headers: { "Content-Type": "application/json" },
     ...options,
+    headers,
   });
 
   const data = await res.json();
 
   if (!res.ok) {
-    throw new Error(data.error || `Request failed (${res.status})`);
+    throw Object.assign(
+      new Error(data.error || `Request failed (${res.status})`),
+      { status: res.status }
+    );
   }
 
   return data;

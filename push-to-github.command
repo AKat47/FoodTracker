@@ -89,6 +89,10 @@ echo ""
 echo "Pushing to GitHub..."
 git push -u origin main --force
 
+# Don't leave the token saved in .git/config: swap the remote back to a
+# token-free URL now that the push is done.
+git remote set-url origin "https://github.com/$USERNAME/$REPO_NAME.git"
+
 echo ""
 echo "================================================"
 echo "  ✅ Done!"
