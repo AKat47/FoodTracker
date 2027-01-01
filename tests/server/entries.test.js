@@ -96,6 +96,41 @@ describe("POST /api/entries", () => {
   });
 });
 
+describe("bill items", () => {
+  const items = [
+    { name: "Masala Dosa", quantity: 2, amount: 160 },
+    { name: "Filter Coffee", quantity: 2, amount: 70 },
+  ];
+
+  it("saves items with only name, quantity and amount", async () => {
+    Entry.create.mockResolvedValue({ id: "new" });
+    const res = await request(makeApp()).post("/api/entries").send({
+      ...body,
+      items: [{ ...items[0], _id: "x", $where: "1" }, { name: "Filter Coffee", quantity: 2, amount: 70 }],
+    });
+    expect(res.status).toBe(201);
+    expect(Entry.create).toHaveBeenCalledWith({ ...body, items });
+  });
+
+  it("defaults a missing quantity to 1 and amount to 0", async () => {
+    Entry.create.mockResolvedValue({ id: "new" });
+    await request(makeApp()).post("/api/entries").send({ ...body, items: [{ name: "Water" }] });
+    expect(Entry.create).toHaveBeenCalledWith({ ...body, items: [{ name: "Water", quantity: 1, amount: 0 }] });
+  });
+
+  it.each([
+    ["not an array",     { name: "x" }],
+    ["a non-object row", ["Dosa"]],
+    ["a non-string name", [{ name: { $gt: "" } }]],
+    ["a string amount",  [{ name: "Dosa", amount: "160" }]],
+    ["too many rows",    Array.from({ length: 101 }, () => ({ name: "x" }))],
+  ])("rejects %s with 400", async (_label, bad) => {
+    const res = await request(makeApp()).post("/api/entries").send({ ...body, items: bad });
+    expect(res.status).toBe(400);
+    expect(Entry.create).not.toHaveBeenCalled();
+  });
+});
+
 describe("PUT /api/entries/:id", () => {
   it("updates with validators and returns the new document", async () => {
     Entry.findByIdAndUpdate.mockResolvedValue({ id: "abc", ...body });

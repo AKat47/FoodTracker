@@ -71,6 +71,8 @@ export function useEntries() {
         amount:   Number(form.amount),
         date:     form.date,
         note:     form.note || "",
+        // Keep a scanned bill's items when it is edited in the Add form.
+        items:    form.items ?? [],
       };
 
       if (editId !== null) {

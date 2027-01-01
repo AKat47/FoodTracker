@@ -16,9 +16,11 @@ small Express REST API that runs either as a local server or as a single
   listing that day's entries.
 - **Stats** – grand total plus breakdowns by category and by member.
 - **Scan** – photograph a bill and Claude reads the shop, date, total and
-  line items. They fill in the form for you to check, and the bill is saved
-  as one entry with its items listed in the note. If reading fails, the same
-  form is left to fill in by hand. Photos are not stored.
+  line items. They fill in the form for you to check and edit, and the bill
+  is saved as one entry whose total is what gets counted, with each item
+  (name, quantity, price) kept as its own line and listed under the bill in
+  the log. If reading fails, the same form is left to fill in by hand.
+  Photos are not stored.
 - **Family access key** – the API only answers requests that carry the shared
   key (see [Security](#security)).
 
@@ -149,8 +151,9 @@ Optional filters for `GET /api/entries`: `?category=Eat+Outside&member=Dad`
 (each must be a single value).
 
 Body fields: `category` (one of the three categories), `member` (≤ 50 chars),
-`item` (≤ 200), `amount` (number ≥ 0), `date` (`YYYY-MM-DD`), `note`
-(≤ 1000). Errors come back as `{ "error": "...", "details"?: [...] }` with
+`item` (≤ 200), `amount` (number ≥ 0, the bill total), `date` (`YYYY-MM-DD`), `note`
+(≤ 1000), and optional `items`: up to 100 bill lines
+`{ name (≤ 200), quantity (number, default 1), amount (number, default 0) }`. Errors come back as `{ "error": "...", "details"?: [...] }` with
 400 (validation / bad id), 401 (key), 404, 413 (body over 20 kB) or 503.
 
 ## Local setup

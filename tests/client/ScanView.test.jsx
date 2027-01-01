@@ -38,7 +38,7 @@ describe("ScanView", () => {
   });
   afterEach(() => vi.useRealTimers());
 
-  it("reads the bill and fills in the form, with the items in the note", async () => {
+  it("reads the bill and fills in the form, with each item as its own row", async () => {
     scanReceipt.mockResolvedValue(SCAN);
     const user = userEvent.setup();
     render(<ScanView />);
@@ -50,7 +50,43 @@ describe("ScanView", () => {
     expect(screen.getByLabelText("WHAT WAS IT?")).toHaveValue("Hotel Saravana");
     expect(screen.getByLabelText("AMOUNT (₹)")).toHaveValue(180);
     expect(screen.getByLabelText("DATE")).toHaveValue("2026-12-30");
-    expect(screen.getByLabelText("NOTE")).toHaveValue("2× Masala Dosa ₹140, Filter Coffee ₹40");
+    expect(screen.getByLabelText("NOTE")).toHaveValue("");
+    expect(screen.getByLabelText("Item 1 name")).toHaveValue("Masala Dosa");
+    expect(screen.getByLabelText("Item 1 quantity")).toHaveValue(2);
+    expect(screen.getByLabelText("Item 1 price")).toHaveValue(140);
+    expect(screen.getByLabelText("Item 2 name")).toHaveValue("Filter Coffee");
+  });
+
+  it("lets items be edited, added and removed before saving", async () => {
+    scanReceipt.mockResolvedValue(SCAN);
+    createEntry.mockResolvedValue({ id: "9" });
+    const user = userEvent.setup();
+    render(<ScanView />);
+    await pickPhoto(user);
+
+    await user.clear(screen.getByLabelText("Item 2 price"));
+    await user.type(screen.getByLabelText("Item 2 price"), "45");
+    await user.click(screen.getByRole("button", { name: "Remove item 1" }));
+    await user.click(screen.getByRole("button", { name: "＋ Add item" }));
+    await user.type(screen.getByLabelText("Item 2 name"), "Vada");
+    await user.click(screen.getByRole("button", { name: "＋ Add item" })); // left blank: dropped on save
+    await user.click(screen.getByRole("button", { name: "Save entry →" }));
+
+    expect(createEntry).toHaveBeenCalledWith(expect.objectContaining({
+      amount: 180,
+      items: [
+        { name: "Filter Coffee", quantity: 1, amount: 45 },
+        { name: "Vada",          quantity: 1, amount: 0 },
+      ],
+    }));
+  });
+
+  it("points out when the items don't add up to the bill total", async () => {
+    scanReceipt.mockResolvedValue({ ...SCAN, total: 189 });
+    const user = userEvent.setup();
+    render(<ScanView />);
+    await pickPhoto(user);
+    expect(screen.getByText(/Items add up to ₹180.00; the bill total is ₹189.00/)).toBeInTheDocument();
   });
 
   it("shows a reading state while the bill is being read", async () => {
@@ -100,7 +136,10 @@ describe("ScanView", () => {
     expect(createEntry).toHaveBeenCalledTimes(1);
     expect(createEntry).toHaveBeenCalledWith(expect.objectContaining({
       item: "Hotel Saravana", amount: 180, date: "2026-12-30",
-      note: "2× Masala Dosa ₹140, Filter Coffee ₹40",
+      items: [
+        { name: "Masala Dosa",   quantity: 2, amount: 140 },
+        { name: "Filter Coffee", quantity: 1, amount: 40 },
+      ],
     }));
     expect(onSaved).toHaveBeenCalledWith(created);
     expect(await screen.findByText("Entry saved!")).toBeInTheDocument();

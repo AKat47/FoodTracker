@@ -1,5 +1,16 @@
 import mongoose from "mongoose";
 
+// One line of a bill (from a scan, or edited by hand). The entry's `amount`
+// stays the bill total, so tax and service charges are counted once.
+const itemSchema = new mongoose.Schema(
+  {
+    name:     { type: String, required: true, trim: true, maxlength: 200 },
+    quantity: { type: Number, default: 1, min: 0 },
+    amount:   { type: Number, default: 0, min: 0 },
+  },
+  { _id: false }
+);
+
 const entrySchema = new mongoose.Schema(
   {
     category: {
@@ -34,6 +45,11 @@ const entrySchema = new mongoose.Schema(
       default:   "",
       trim:      true,
       maxlength: 1000,
+    },
+    items: {
+      type:     [itemSchema],
+      default:  [],
+      validate: [(v) => v.length <= 100, "a bill can have at most 100 items"],
     },
   },
   {

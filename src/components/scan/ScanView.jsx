@@ -1,7 +1,7 @@
 import { useState, useRef, useEffect } from "react";
 import { createEntry, scanReceipt } from "../../api/mongoApi";
 import { CATEGORIES, EMOJI_MAP, MEMBERS } from "../../constants";
-import { toISODate, itemsToNote } from "../../utils";
+import { toISODate, formatCurrency } from "../../utils";
 import { shrinkPhoto } from "../../utils/image";
 import { Spinner } from "../primitives/Spinner";
 
@@ -11,13 +11,18 @@ const PAYERS = MEMBERS.filter((m) => m !== "Everyone");
 // entries in India are not dated yesterday.
 const blankScanForm = () => ({
   item: "", category: CATEGORIES[0], member: PAYERS[0],
-  amount: "", date: toISODate(new Date()), note: "",
+  amount: "", date: toISODate(new Date()), note: "", items: [],
 });
+
+// Item rows are edited as strings and turned back into numbers on save.
+const toRow  = (i) => ({ name: i.name, quantity: String(i.quantity ?? 1), amount: i.amount ? String(i.amount) : "" });
+const toItem = (r) => ({ name: r.name.trim(), quantity: Number(r.quantity) || 1, amount: Number(r.amount) || 0 });
 
 /**
  * Snap a bill: the photo is sent to the server, which asks Claude to read the
  * shop, date, total and items. The form is filled in from that for the user
- * to check and save as one entry (items go in the note). If reading fails,
+ * to check and save as one entry, with each item kept as its own line under
+ * the bill. If reading fails,
  * the same form is left blank to fill in by hand. The photo is not stored.
  *
  * - onSaved(entry)  called after an entry is created, so the list can refresh
@@ -52,7 +57,7 @@ export function ScanView({ onSaved, onDone, showToast }) {
         amount:   scan.total != null ? String(scan.total) : f.amount,
         date:     scan.date || f.date,
         category: CATEGORIES.includes(scan.category) ? scan.category : f.category,
-        note:     itemsToNote(scan.items),
+        items:    (scan.items ?? []).map(toRow),
       }));
       setReadResult("filled");
     } catch (err) {
@@ -74,7 +79,11 @@ export function ScanView({ onSaved, onDone, showToast }) {
     if (!canSave) return;
     setSaving(true);
     try {
-      const created = await createEntry({ ...form, amount: Number(form.amount) });
+      const created = await createEntry({
+        ...form,
+        amount: Number(form.amount),
+        items:  form.items.filter((r) => r.name.trim()).map(toItem),
+      });
       setPhase("saved");
       onSaved?.(created);
     } catch (err) {
@@ -94,6 +103,15 @@ export function ScanView({ onSaved, onDone, showToast }) {
   };
 
   const set = (key) => (e) => setForm((f) => ({ ...f, [key]: e.target.value }));
+
+  const setRow = (i, key) => (e) => setForm((f) => ({
+    ...f, items: f.items.map((r, j) => (j === i ? { ...r, [key]: e.target.value } : r)),
+  }));
+  const addRow    = () => setForm((f) => ({ ...f, items: [...f.items, { name: "", quantity: "1", amount: "" }] }));
+  const removeRow = (i) => setForm((f) => ({ ...f, items: f.items.filter((_, j) => j !== i) }));
+
+  const itemsSum = form.items.reduce((s, r) => s + (Number(r.amount) || 0), 0);
+  const total    = Number(form.amount) || 0;
 
   /* ────────── IDLE ────────── */
   if (phase === "idle") return (
@@ -221,6 +239,29 @@ export function ScanView({ onSaved, onDone, showToast }) {
             </div>
           </div>
 
+          <div className="scan-field">
+            <span className="scan-label">ITEMS ON THE BILL</span>
+            {form.items.length === 0 && <p className="scan-items-empty">No items listed.</p>}
+            {form.items.map((r, i) => (
+              <div className="scan-item-row" key={i}>
+                <input className="scan-input" aria-label={`Item ${i + 1} name`} placeholder="Item"
+                  value={r.name} onChange={setRow(i, "name")} />
+                <input className="scan-input qty" aria-label={`Item ${i + 1} quantity`} type="number" min="0" step="1"
+                  value={r.quantity} onChange={setRow(i, "quantity")} />
+                <input className="scan-input price" aria-label={`Item ${i + 1} price`} type="number" min="0" step="0.01" placeholder="₹"
+                  value={r.amount} onChange={setRow(i, "amount")} />
+                <button className="scan-item-remove" aria-label={`Remove item ${i + 1}`} onClick={() => removeRow(i)}>✕</button>
+              </div>
+            ))}
+            <button className="scan-item-add" onClick={addRow}>＋ Add item</button>
+            {form.items.length > 0 && total > 0 && Math.abs(itemsSum - total) >= 0.01 && (
+              <p className="scan-items-diff">
+                Items add up to {formatCurrency(itemsSum)}; the bill total is {formatCurrency(total)} (tax,
+                charges or discounts). The total is what gets counted.
+              </p>
+            )}
+          </div>
+
           <div className="scan-field-row">
             <div className="scan-field">
               <label className="scan-label" htmlFor="scan-date">DATE</label>
@@ -257,6 +298,9 @@ export function ScanView({ onSaved, onDone, showToast }) {
         <p className="scan-saved-sub">
           <strong>{form.item}</strong><br />
           {form.category} · ₹{Number(form.amount).toFixed(2)} · {form.member}
+          {form.items.some((r) => r.name.trim()) && (
+            <><br />{form.items.filter((r) => r.name.trim()).length} items</>
+          )}
         </p>
         <div className="scan-saved-actions">
           <button className="scan-save-btn" onClick={reset}>Add another</button>

@@ -10,14 +10,35 @@ function badRequest(message) {
   return Object.assign(new Error(message), { status: 400 });
 }
 
+const MAX_ITEMS = 100;
+
+/**
+ * Bill line items must be plain { name, quantity, amount } objects. Anything
+ * else (operators, extra keys, nested objects) is dropped or refused.
+ */
+function pickItems(items) {
+  if (items === undefined) return undefined;
+  if (!Array.isArray(items)) throw badRequest("items must be an array");
+  if (items.length > MAX_ITEMS) throw badRequest(`a bill can have at most ${MAX_ITEMS} items`);
+  return items.map((it, i) => {
+    if (!it || typeof it !== "object" || Array.isArray(it)) throw badRequest(`items[${i}] must be an object`);
+    const { name, quantity = 1, amount = 0 } = it;
+    if (typeof name !== "string") throw badRequest(`items[${i}].name must be a string`);
+    for (const [key, value] of [["quantity", quantity], ["amount", amount]]) {
+      if (typeof value !== "number" || !Number.isFinite(value)) throw badRequest(`items[${i}].${key} must be a number`);
+    }
+    return { name, quantity, amount };
+  });
+}
+
 /**
  * Pick the editable fields from a request body and make sure each one is a
  * plain value. Objects/arrays are refused so a body such as
  * { "member": { "$gt": "" } } can never reach Mongoose as a query operator.
  */
 function pickEntryFields(body = {}) {
-  const { category, member, item, amount, date, note } = body ?? {};
-  const fields = { category, member, item, amount, date, note };
+  const { category, member, item, amount, date, note, items } = body ?? {};
+  const fields = { category, member, item, amount, date, note, items: pickItems(items) };
   for (const name of STRING_FIELDS) {
     if (fields[name] !== undefined && typeof fields[name] !== "string") {
       throw badRequest(`${name} must be a string`);

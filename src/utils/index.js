@@ -38,13 +38,3 @@ export const dayOfYear = (d) => {
   return Math.floor((d - start) / 86400000) + 1;
 };
 
-/**
- * Turn scanned bill items into a note: "2× Masala Dosa ₹140, Filter Coffee ₹40".
- * Kept under the Entry note limit (1000 characters).
- */
-export const itemsToNote = (items = [], max = 1000) => {
-  const text = items
-    .map((i) => `${i.quantity > 1 ? `${i.quantity}× ` : ""}${i.name}${i.amount ? ` ${formatCurrency(i.amount).replace(/\.00$/, "")}` : ""}`)
-    .join(", ");
-  return text.length <= max ? text : text.slice(0, max - 1) + "…";
-};
