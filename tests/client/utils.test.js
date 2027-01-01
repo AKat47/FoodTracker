@@ -93,3 +93,23 @@ describe("dayOfYear", () => {
     expect(dayOfYear(new Date(2023, 11, 31))).toBe(365);
   });
 });
+
+import { itemsToNote } from "../../src/utils";
+
+describe("itemsToNote", () => {
+  it("lists items with quantities and whole-rupee amounts", () => {
+    expect(itemsToNote([
+      { name: "Masala Dosa", quantity: 2, amount: 140 },
+      { name: "Coffee", quantity: 1, amount: 40.5 },
+      { name: "Water", quantity: 1, amount: 0 },
+    ])).toBe("2× Masala Dosa ₹140, Coffee ₹40.50, Water");
+  });
+
+  it("returns an empty note for no items and stays under the limit", () => {
+    expect(itemsToNote([])).toBe("");
+    const long = Array.from({ length: 200 }, (_, i) => ({ name: `Item ${i}`, quantity: 1, amount: 10 }));
+    const note = itemsToNote(long);
+    expect(note.length).toBe(1000);
+    expect(note.endsWith("…")).toBe(true);
+  });
+});

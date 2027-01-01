@@ -15,9 +15,10 @@ small Express REST API that runs either as a local server or as a single
   week / this month / this year" day-logging and spend stats, and a day sheet
   listing that day's entries.
 - **Stats** – grand total plus breakdowns by category and by member.
-- **Scan** – pick a receipt photo and type its details in while looking at
-  it. The photo is only shown for reference: it is not read (no OCR) and
-  never leaves the device.
+- **Scan** – photograph a bill and Claude reads the shop, date, total and
+  line items. They fill in the form for you to check, and the bill is saved
+  as one entry with its items listed in the note. If reading fails, the same
+  form is left to fill in by hand. Photos are not stored.
 - **Family access key** – the API only answers requests that carry the shared
   key (see [Security](#security)).
 
@@ -94,6 +95,7 @@ sequenceDiagram
 | Frontend  | React 19, Vite 8 (`@vitejs/plugin-react`), plain CSS |
 | API       | Node.js 22, Express 5, `cors`, `dotenv` |
 | Data      | MongoDB via Mongoose 9 |
+| Bill reading | Claude API (`@anthropic-ai/sdk`, structured output with `zod`), model `claude-opus-5-6` |
 | Tests     | Vitest 5, Testing Library (React, user-event, jest-dom), jsdom, supertest |
 | Tooling   | ESLint 10 (React Hooks, React Refresh), concurrently |
 | Hosting   | Vercel (static build + one Node function), MongoDB Atlas |
@@ -108,13 +110,14 @@ sequenceDiagram
 │   ├── db.js                   connectDB (boot retries) + connectServerless (cached)
 │   ├── models/Entry.js         Mongoose schema: category, member, item, amount, date, note
 │   ├── routes/entries.js       CRUD + /stats/summary, input checks
+│   ├── routes/scan.js          POST /api/scan: bill photo → Claude → merchant, date, total, items
 │   └── middleware/
 │       ├── auth.js             requireAccessKey (X-Access-Key vs APP_ACCESS_KEY)
 │       └── errorHandler.js     Validation/Cast errors → 400, hides 5xx details
 ├── src/
 │   ├── main.jsx, App.jsx       Connect screen → ConnectedShell
 │   ├── api/
-│   │   ├── mongoApi.js         REST client used by the app
+│   │   ├── mongoApi.js         REST client used by the app (entries + scanReceipt)
 │   │   └── accessKey.js        Stores the family key in localStorage
 │   ├── hooks/                  useEntries, useEntryForm, useToast
 │   ├── components/             screens, calendar, entries, filters, form, layout, scan, stats, primitives
@@ -129,7 +132,7 @@ sequenceDiagram
 
 ## REST API
 
-All `/api/entries` routes need the header `X-Access-Key: <APP_ACCESS_KEY>`.
+All `/api/entries` and `/api/scan` routes need the header `X-Access-Key: <APP_ACCESS_KEY>`.
 
 | Method | Endpoint                    | Description                          |
 |--------|-----------------------------|--------------------------------------|
@@ -139,6 +142,7 @@ All `/api/entries` routes need the header `X-Access-Key: <APP_ACCESS_KEY>`.
 | PUT    | /api/entries/:id            | Replace an entry's editable fields   |
 | DELETE | /api/entries/:id            | Delete an entry                      |
 | GET    | /api/entries/stats/summary  | Grand total and per-category/member totals |
+| POST   | /api/scan                   | Read a bill photo: body `{ image: <base64>, mediaType }`, returns `{ merchant, date, total, category, items }` |
 | GET    | /api/health (Vercel), /health (local) | Liveness, no key needed (the Vercel one also connects to MongoDB) |
 
 Optional filters for `GET /api/entries`: `?category=Eat+Outside&member=Dad`
@@ -175,6 +179,7 @@ Other scripts: `npm run server` (API only), `npm run dev:client` (Vite only),
 |-------------------|---------|---------|----------|
 | `MONGODB_URI`     | MongoDB connection string | `server/index.js`, `api/index.js` | Yes on Vercel; local default `mongodb://localhost:27017/family-food-tracker` |
 | `APP_ACCESS_KEY`  | Shared family key every `/api/entries` request must send as `X-Access-Key` | `server/middleware/auth.js` | **Yes on Vercel** (503 without it); optional locally |
+| `ANTHROPIC_API_KEY` | Claude API key used by `/api/scan` to read bills | `server/routes/scan.js` | Only for bill scanning (503 from `/api/scan` without it; the rest of the app works) |
 | `ALLOWED_ORIGINS` | Comma-separated origins allowed to call the Vercel API cross-site | `api/index.js` | No (leave unset when app and API share a domain) |
 | `PORT`            | Local Express port (default 5000) | `server/index.js` | No |
 | `VITE_API_URL`    | API base URL baked into the frontend build (default `/api`) | `src/api/mongoApi.js` | No. Public in the bundle, so never put secrets in `VITE_*` |
@@ -208,7 +213,9 @@ There's no long-lived process, so use a hosted MongoDB such as Atlas.
 1. Create a MongoDB Atlas cluster and database user; allow Vercel to reach
    it in Atlas network access.
 2. In Vercel project settings → Environment Variables, set `MONGODB_URI`
-   and `APP_ACCESS_KEY` (Production and Preview).
+   and `APP_ACCESS_KEY` (Production and Preview), plus `ANTHROPIC_API_KEY`
+   for bill scanning (create one in the Claude Console at
+   https://platform.claude.com).
 3. Push to the connected branch or run `vercel deploy`.
 4. Open the site and enter the access key on the connect screen.
 
@@ -227,12 +234,19 @@ The frontend calls `/api/*` on its own domain, so `VITE_API_URL` and
   operators); Mongoose `sanitizeFilter` is on as a second layer.
 - Cross-origin requests are refused unless listed in `ALLOWED_ORIGINS`.
 - Server errors return a generic message; details go to the server log.
+- Bill photos go from the browser to `/api/scan` and on to the Claude API
+  (model `claude-opus-5-6`). They are not saved by the app. The Anthropic
+  key stays on the server and is never sent to the browser.
 
 ## Known limitations
 
 - One shared key for the whole family: no per-person accounts, no audit of
   who changed what, and no rate limiting on key guesses (use a long random key).
-- Scan does not read the receipt; values are entered manually.
+- Bill scanning costs a small amount per photo on the Anthropic account, and
+  `/api/scan` has no rate limit beyond the access key.
+- Claude Opus 5.6 requires 30-day data retention on the Anthropic account
+  (not zero data retention); change `SCAN_MODEL` in `server/routes/scan.js`
+  to use another model.
 - `/api/health` on Vercel connects to MongoDB, so it reports DB problems as 500.
 - The family member list (`Dad`, `Mom`, `Kid 1`, `Kid 2`) is hard-coded in
   `src/constants`.

@@ -1,7 +1,9 @@
 import { useState, useRef, useEffect } from "react";
-import { createEntry } from "../../api/mongoApi";
+import { createEntry, scanReceipt } from "../../api/mongoApi";
 import { CATEGORIES, EMOJI_MAP, MEMBERS } from "../../constants";
-import { toISODate } from "../../utils";
+import { toISODate, itemsToNote } from "../../utils";
+import { shrinkPhoto } from "../../utils/image";
+import { Spinner } from "../primitives/Spinner";
 
 const PAYERS = MEMBERS.filter((m) => m !== "Everyone");
 
@@ -13,26 +15,51 @@ const blankScanForm = () => ({
 });
 
 /**
- * Attach a photo of the bill and type in its details while looking at it.
- * The photo is only shown for reference: it is not read or uploaded.
+ * Snap a bill: the photo is sent to the server, which asks Claude to read the
+ * shop, date, total and items. The form is filled in from that for the user
+ * to check and save as one entry (items go in the note). If reading fails,
+ * the same form is left blank to fill in by hand. The photo is not stored.
  *
  * - onSaved(entry)  called after an entry is created, so the list can refresh
  * - onDone()        called when the user goes back to the log
  * - showToast(msg)  used to report a failed save
  */
 export function ScanView({ onSaved, onDone, showToast }) {
-  const [phase, setPhase]   = useState("idle");   // idle | review | saved
+  const [phase, setPhase]   = useState("idle");   // idle | reading | review | saved
   const [imgSrc, setImgSrc] = useState(null);
   const [form, setForm]     = useState(blankScanForm);
   const [saving, setSaving] = useState(false);
+  const [readResult, setReadResult] = useState(null); // null | "filled" | message why not
   const fileRef = useRef();
+  const scanId  = useRef(0); // ignore a scan that finishes after Retake
 
   // Free the previous photo's object URL when it changes or the tab closes.
   useEffect(() => () => { if (imgSrc) URL.revokeObjectURL(imgSrc); }, [imgSrc]);
 
-  const handleFile = (file) => {
+  const handleFile = async (file) => {
     if (!file || !file.type.startsWith("image/")) return;
+    const id = ++scanId.current;
     setImgSrc(URL.createObjectURL(file));
+    setReadResult(null);
+    setPhase("reading");
+
+    try {
+      const scan = await scanReceipt(await shrinkPhoto(file));
+      if (id !== scanId.current) return;
+      setForm((f) => ({
+        ...f,
+        item:     scan.merchant || f.item,
+        amount:   scan.total != null ? String(scan.total) : f.amount,
+        date:     scan.date || f.date,
+        category: CATEGORIES.includes(scan.category) ? scan.category : f.category,
+        note:     itemsToNote(scan.items),
+      }));
+      setReadResult("filled");
+    } catch (err) {
+      if (id !== scanId.current) return;
+      console.error(err);
+      setReadResult(err.message || "Couldn't read the bill.");
+    }
     setPhase("review");
   };
 
@@ -59,6 +86,8 @@ export function ScanView({ onSaved, onDone, showToast }) {
   };
 
   const reset = () => {
+    scanId.current++;
+    setReadResult(null);
     setPhase("idle");
     setImgSrc(null);
     setForm(blankScanForm());
@@ -72,7 +101,7 @@ export function ScanView({ onSaved, onDone, showToast }) {
       <div className="scan-hero">
         <p className="scan-kicker">New entry</p>
         <h2 className="scan-headline">Snap the bill.<br/>
-          <span className="scan-headline-accent">Then type it in.</span>
+          <span className="scan-headline-accent">We'll read it for you.</span>
         </h2>
       </div>
 
@@ -88,7 +117,7 @@ export function ScanView({ onSaved, onDone, showToast }) {
         </div>
         <div className="scan-drop-inner">
           <div className="scan-drop-icon">📄</div>
-          <p className="scan-drop-title">Tap to add a receipt photo</p>
+          <p className="scan-drop-title">Tap to scan a bill</p>
           <p className="scan-drop-sub">or drag &amp; drop an image</p>
           <button className="scan-upload-btn" onClick={(e) => { e.stopPropagation(); fileRef.current.click(); }}>
             Choose photo…
@@ -100,9 +129,28 @@ export function ScanView({ onSaved, onDone, showToast }) {
         data-testid="scan-file" onChange={(e) => handleFile(e.target.files[0])} />
 
       <p className="scan-tip">
-        The photo stays on your device and is only shown while you fill in the details.
-        No photo? Use ＋ Add Entry instead.
+        The shop, date, total and items are read from the photo for you to check.
+        The photo is not saved. No bill? Use ＋ Add Entry instead.
       </p>
+    </div>
+  );
+
+  /* ────────── READING ────────── */
+  if (phase === "reading") return (
+    <div className="scan-root">
+      <div className="scan-hero">
+        <p className="scan-kicker">Reading bill…</p>
+        <h2 className="scan-headline">Hold on while we<br/>
+          <span className="scan-headline-accent">read your bill.</span>
+        </h2>
+      </div>
+      <div className="scan-thumb-wrap">
+        <img src={imgSrc} alt="Receipt photo" className="scan-thumb" />
+      </div>
+      <div className="scan-reading" role="status">
+        <Spinner /> Reading the shop, date, total and items…
+      </div>
+      <button className="scan-discard-btn" onClick={reset}>Cancel</button>
     </div>
   );
 
@@ -110,11 +158,21 @@ export function ScanView({ onSaved, onDone, showToast }) {
   if (phase === "review") return (
     <div className="scan-root">
       <div className="scan-hero">
-        <p className="scan-kicker">Step 2 · Fill in the details</p>
-        <h2 className="scan-headline">Copy from the bill,<br/>
-          <span className="scan-headline-accent">then save.</span>
+        <p className="scan-kicker">Step 2 · Review &amp; confirm</p>
+        <h2 className="scan-headline">Looks right?<br/>
+          <span className="scan-headline-accent">Edit &amp; save.</span>
         </h2>
       </div>
+
+      {readResult === "filled" ? (
+        <div className="scan-banner ok" role="status">
+          Filled in from the bill. Check it against the photo before saving.
+        </div>
+      ) : readResult ? (
+        <div className="scan-banner warn" role="alert">
+          {readResult} Fill in the details by hand.
+        </div>
+      ) : null}
 
       <div className="scan-review-grid">
         <div className="scan-thumb-wrap">
